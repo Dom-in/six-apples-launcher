@@ -620,38 +620,50 @@ class ProfileTests
         Check(Json.Bool(Json.Opt(eqClancy, "ok"), false) && Json.Bool(Json.Opt(eqVodka, "ok"), false), "ApplyPresetUniversal equilibrio succeeds per-port on 8GB");
         string clancyEqText = File.ReadAllText(Path.Combine(Paths.Builds, "clancy", "data", "7952987A", "settings.ini"));
         string vodkaEqText = File.ReadAllText(Path.Combine(Paths.Builds, "vodka-0-6-3", "data", "7952987A", "settings.ini"));
-        Check(clancyEqText.Contains("people_texture_limit = high") &&
+        Check(clancyEqText.Contains("people_texture_limit = ultra") &&
+              clancyEqText.Contains("people_props_texture_limit = ultra") &&
               clancyEqText.Contains("texture_detail = full") &&
               clancyEqText.Contains("decal_quality = ultra") &&
               clancyEqText.Contains("subsurface_scatter_quality = ultra") &&
               clancyEqText.Contains("hair_gpu_memory_budget = low") &&
               clancyEqText.Contains("hair_simulation_quality = medium") &&
-              clancyEqText.Contains("rt_dynamic_shadows = off") &&
+              clancyEqText.Contains("rt_dynamic_shadows = on") &&
               clancyEqText.Contains("rt_directional_shadows = low") &&
-              clancyEqText.Contains("reflection_quality = low") &&
-              clancyEqText.Contains("ssro_sample_count = 1") &&
+              clancyEqText.Contains("reflection_quality = medium") &&
+              clancyEqText.Contains("ssro_sample_count = 2") &&
               clancyEqText.Contains("dlss_rr = off") &&
-              clancyEqText.Contains("water_reflection_res_x = 256") &&
-              clancyEqText.Contains("water_reflection_ssr = off") &&
+              clancyEqText.Contains("water_reflection_res_x = 512") &&
+              clancyEqText.Contains("water_reflection_ssr = on") &&
               clancyEqText.Contains("vrs_enabled = off") &&
               !clancyEqText.Contains("ped_max_texture_quality") &&
               !clancyEqText.Contains("draw_scale"),
-              "Clancy equilibrio 8GB respects surgical VRAM cuts (hair/RT/reflections) while keeping full texture_detail & zero VODKA-only keys");
-        Check(vodkaEqText.Contains("ped_max_texture_quality = high") &&
+              "Clancy equilibrio 8GB keeps ultra peds, full texture_detail & medium reflections/water with zero VODKA-only keys");
+        Check(vodkaEqText.Contains("ped_max_texture_quality = ultra") &&
+              vodkaEqText.Contains("ped_prop_max_texture_quality = ultra") &&
               vodkaEqText.Contains("texture_detail = full") &&
               vodkaEqText.Contains("decal_quality = ultra") &&
               vodkaEqText.Contains("subsurface_scatter_quality = ultra") &&
               vodkaEqText.Contains("hair_gpu_memory_budget = low") &&
               vodkaEqText.Contains("hair_simulation_quality = medium") &&
-              vodkaEqText.Contains("rt_dynamic_shadows = off") &&
+              vodkaEqText.Contains("rt_dynamic_shadows = on") &&
               vodkaEqText.Contains("rt_directional_shadows = low") &&
-              vodkaEqText.Contains("reflection_quality = low") &&
-              vodkaEqText.Contains("ssro_sample_count = 1") &&
-              vodkaEqText.Contains("water_reflection_res_x = 256") &&
+              vodkaEqText.Contains("reflection_quality = medium") &&
+              vodkaEqText.Contains("ssro_sample_count = 2") &&
+              vodkaEqText.Contains("water_reflection_res_x = 512") &&
+              vodkaEqText.Contains("water_reflection_ssr = on") &&
               vodkaEqText.Contains("vrs_enabled = off") &&
               !vodkaEqText.Contains("people_texture_limit") &&
               !vodkaEqText.Contains("antilag2"),
-              "VODKA equilibrio 8GB respects surgical VRAM cuts while keeping full texture_detail & zero Clancy-only keys");
+              "VODKA equilibrio 8GB keeps ultra peds, full texture_detail & medium reflections/water with zero Clancy-only keys");
+        var hw6Amd = new Map { { "gpu", new Map { { "name", "AMD Radeon RX 5600 XT" }, { "vendor", "amd" }, { "vramMb", 6144 } } } };
+        applyPresetHw.Invoke(null, new object[] { "equilibrio", "clancy", false, hw6Amd });
+        string clancyEq6Text = File.ReadAllText(Path.Combine(Paths.Builds, "clancy", "data", "7952987A", "settings.ini"));
+        Check(clancyEq6Text.Contains("texture_detail = 1 level down") &&
+              clancyEq6Text.Contains("rt_dynamic_shadows = off") &&
+              clancyEq6Text.Contains("reflection_quality = low") &&
+              clancyEq6Text.Contains("water_reflection_res_x = 256") &&
+              clancyEq6Text.Contains("water_reflection_ssr = off"),
+              "Clancy equilibrio 6GB applies surgical VRAM cuts (<7500 MB)");
         var hw12Rtx = new Map { { "gpu", new Map { { "name", "NVIDIA GeForce RTX 4070" }, { "vendor", "nvidia" }, { "vramMb", 12288 } } } };
         applyPresetHw.Invoke(null, new object[] { "equilibrio", "vodka-0-6-3", false, hw12Rtx });
         string vodkaEq12Text = File.ReadAllText(Path.Combine(Paths.Builds, "vodka-0-6-3", "data", "7952987A", "settings.ini"));
@@ -766,10 +778,8 @@ class ProfileTests
               "ConfigureVodkaForProfile emits KOVAK_* env vars (no LARP_* leak, no invalid KOVAK_UPSCALER_SCALE)");
         var eqKovak = Graphics.ApplyPresetUniversal("equilibrio", "pw-project-kovak", false);
         string kovakEqText = File.ReadAllText(Path.Combine(kovakProfile, "data", "7952987A", "settings.ini"));
-        int hostVramMb = Json.Int(Json.PathGetRaw(hw, "gpu.vramMb"), 8192);
-        string expectedPedTex = (hostVramMb == 0 || hostVramMb > 9500) ? "ped_max_texture_quality = ultra" : "ped_max_texture_quality = high";
         Check(Json.Bool(Json.Opt(eqKovak, "ok"), false) &&
-              kovakEqText.Contains(expectedPedTex) &&
+              kovakEqText.Contains("ped_max_texture_quality = ultra") &&
               !kovakEqText.Contains("people_texture_limit") &&
               !kovakEqText.Contains("vsync ="),
               "ApplyPresetUniversal writes clean VODKA-schema settings.ini for pw-project-kovak");
@@ -1638,6 +1648,21 @@ class ProfileTests
         Check(File.Exists(Path.Combine(simBin, "scripts", "six_apples_trainer.luau")), "Trainer entry deployed");
         Check(File.Exists(Path.Combine(simBin, "scripts", ".data", Trainer.BridgeFileName)), "Trainer bridge config written");
 
+        // Competing trainer purge & coexisting mod de-conflict checks when Six Apples Trainer is active
+        Touch(Path.Combine(simBin, "plugins", "Kerosene.asi"));
+        Touch(Path.Combine(simBin, "plugins", "Kerosene", "settings.ini"));
+        Touch(Path.Combine(simBin, "plugins", "vise-menu.asi"));
+        Check(LiveSync.IsCompetingTrainerRel("Kerosene.asi") &&
+              LiveSync.IsCompetingTrainerRel("Kerosene/vehicles.txt") &&
+              LiveSync.IsCompetingTrainerRel("MenyooDX12.dll") &&
+              !LiveSync.IsCompetingTrainerRel("ExtendedShops.asi"),
+              "IsCompetingTrainerRel identifies competing trainers without flagging immersion mods");
+        Trainer.SyncSingleBuild("sim-vise-trainer", simBin);
+        Check(!File.Exists(Path.Combine(simBin, "plugins", "Kerosene.asi")) &&
+              !Directory.Exists(Path.Combine(simBin, "plugins", "Kerosene")) &&
+              !File.Exists(Path.Combine(simBin, "plugins", "vise-menu.asi")),
+              "Trainer purges Kerosene and vise-menu from active build");
+
         // Toggle per build disables deployed files while preserving package & settings
         Trainer.SetEnabled(false, "sim-vise-trainer", "default");
         Check(!Trainer.SyncSingleBuild("sim-vise-trainer", simBin), "Trainer disabled for specific build");
@@ -1684,20 +1709,30 @@ class ProfileTests
         var unRes = Trainer.Uninstall(true);
         Check((bool)unRes["ok"] && !Trainer.Installed && File.Exists(Trainer.SettingsPath), "Uninstall preserves trainer user settings/profiles");
 
-        // Corote flagship catalog, DMCA vodka redirect, and hardware cache checks
-        var corote = Catalog.CoroteFeaturedBuild();
-        Check((string)corote["id"] == Builds.CoroteId && (bool)corote["exclusive"], "Corote flagship build is marked exclusive");
+        // Non-redistribution & DMCA vodka redirect & hardware cache checks
+        bool leakedCorote = false;
+        foreach (var cb in Catalog.Builds(false))
+        {
+            string cid = Json.Str(Json.Opt(cb, "id"), "");
+            string crepo = Json.Str(Json.Opt(cb, "repo"), "");
+            if (string.Equals(cid, "corote", StringComparison.OrdinalIgnoreCase) ||
+                crepo.IndexOf("Corote", StringComparison.OrdinalIgnoreCase) >= 0)
+                leakedCorote = true;
+        }
+        Check(!leakedCorote && !Json.Bool(Json.Opt(Builds.DownloadRelease("corote", false), "ok"), true), "Private personal build is never advertised or redistributed in public catalog");
         Check(Updates.NormalizeRepoUrl("https://github.com/skuza-oss/vodka") == "https://git.gtahub.st/skuza/vodka", "Vodka DMCA repo redirects to git.gtahub.st");
         var hw1 = Hardware.Report();
         Check(hw1 != null && File.Exists(Path.Combine(Paths.State, "hardware-cache.json")), "Hardware report writes persistent hardware-cache.json");
 
         // VISE & Mod System regression tests
         ViseAndModSystemTests();
-        // Resolution (LARP_RESOLUTION) & Corote runtime provisioning regression tests
-        ResolutionAndCoroteRuntimeTests();
+        // Resolution (LARP_RESOLUTION) & VODKA runtime provisioning regression tests
+        ResolutionAndVodkaRuntimeTests();
+        // Frankenstein official port integration tests
+        FrankensteinIntegrationTests();
         // Concurrency timeout & late-worker ObjectDisposedException regression tests
         ConcurrencyCrashSafetyTests();
-        Console.WriteLine("Six Apples Trainer integration + Corote flagship + hardware cache + vodka redirect + VISE/mod + resolution/runtime + concurrency safety passed");
+        Console.WriteLine("Six Apples Trainer integration + Frankenstein flagship + hardware cache + vodka redirect + VISE/mod + resolution/runtime + concurrency safety passed");
     }
 
     static void ViseAndModSystemTests()
@@ -1818,7 +1853,7 @@ class ProfileTests
         Console.WriteLine("VISE & mod system regression tests passed");
     }
 
-    static void ResolutionAndCoroteRuntimeTests()
+    static void ResolutionAndVodkaRuntimeTests()
     {
         var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
         var cfgVodka = typeof(Builds).GetMethod("ConfigureVodkaForProfileWithPrefix", flags);
@@ -1828,11 +1863,10 @@ class ProfileTests
 
         var hw = new Map { { "gpu", new Map { { "name", "AMD Radeon RX 7600" }, { "vendor", "amd" }, { "vramMb", 8192 } } } };
 
-        // 1. Stock vodka.exe & corote.exe receive LARP_RESOLUTION when configured, and omit it on default
-        foreach (string exeName in new[] { "vodka.exe", "corote.exe" })
+        // 1. Stock vodka.exe receives LARP_RESOLUTION when configured, and omits it on default
         {
-            string stockRoot = Path.Combine(Paths.Builds, "test-stock-" + Path.GetFileNameWithoutExtension(exeName));
-            string stockExe = Path.Combine(stockRoot, "bin", exeName);
+            string stockRoot = Path.Combine(Paths.Builds, "test-stock-vodka");
+            string stockExe = Path.Combine(stockRoot, "bin", "vodka.exe");
             Touch(stockExe);
             string stockIni = Path.Combine(stockRoot, "data", "7952987A", "settings.ini");
             Touch(stockIni);
@@ -1841,19 +1875,19 @@ class ProfileTests
             var psiSet = new ProcessStartInfo(stockExe) { UseShellExecute = false };
             psiSet.EnvironmentVariables["LARP_RESOLUTION"] = "stale";
             cfgVodka.Invoke(null, new object[] { psiSet, hw, stockRoot, "LARP_" });
-            Check(psiSet.EnvironmentVariables["LARP_RESOLUTION"] == "2560x1440", exeName + " passes LARP_RESOLUTION=2560x1440");
+            Check(psiSet.EnvironmentVariables["LARP_RESOLUTION"] == "2560x1440", "vodka.exe passes LARP_RESOLUTION=2560x1440");
 
             File.WriteAllText(stockIni, "[picture]\nresolution = default\n");
             var psiDef = new ProcessStartInfo(stockExe) { UseShellExecute = false };
             psiDef.EnvironmentVariables["LARP_RESOLUTION"] = "stale";
             cfgVodka.Invoke(null, new object[] { psiDef, hw, stockRoot, "LARP_" });
-            Check(string.IsNullOrEmpty(psiDef.EnvironmentVariables["LARP_RESOLUTION"]), exeName + " removes LARP_RESOLUTION when set to default");
+            Check(string.IsNullOrEmpty(psiDef.EnvironmentVariables["LARP_RESOLUTION"]), "vodka.exe removes LARP_RESOLUTION when set to default");
 
             File.WriteAllText(stockIni, "[picture]\nframe_rate = 60\n");
             var psiOmit = new ProcessStartInfo(stockExe) { UseShellExecute = false };
             psiOmit.EnvironmentVariables["LARP_RESOLUTION"] = "stale";
             cfgVodka.Invoke(null, new object[] { psiOmit, hw, stockRoot, "LARP_" });
-            Check(string.IsNullOrEmpty(psiOmit.EnvironmentVariables["LARP_RESOLUTION"]), exeName + " removes LARP_RESOLUTION when omitted");
+            Check(string.IsNullOrEmpty(psiOmit.EnvironmentVariables["LARP_RESOLUTION"]), "vodka.exe removes LARP_RESOLUTION when omitted");
         }
 
         // 2. External custom (vodka-custom) also receives LARP_RESOLUTION
@@ -1869,28 +1903,28 @@ class ProfileTests
 
         // 3. Graphics.SaveQuickOption updates settings.ini & settings.xml resolution without altering motionBlur,
         //    and normalizes upscaler=taa -> off on VODKA-schema builds
-        string coroteRoot = Path.Combine(Paths.Builds, "corote");
-        string coroteExe = Path.Combine(coroteRoot, "bin", "corote.exe");
-        Touch(coroteExe);
-        string coroteXml = Path.Combine(coroteRoot, "data", "7952987A", "storage", "settings", "settings.xml");
-        Touch(coroteXml);
-        File.WriteAllText(coroteXml, "<settings><video><resolutionFullscreen>3840x2160</resolutionFullscreen><resolutionWindowed>1920x1080</resolutionWindowed></video><graphics><motionBlur value=\"true\"/></graphics></settings>");
-        string coroteIni = Path.Combine(coroteRoot, "data", "7952987A", "settings.ini");
-        Touch(coroteIni);
-        File.WriteAllText(coroteIni, "[picture]\nframe_rate = 60\n");
+        string vodkaTestRoot = Path.Combine(Paths.Builds, "vodka-test");
+        string vodkaTestExe = Path.Combine(vodkaTestRoot, "bin", "vodka.exe");
+        Touch(vodkaTestExe);
+        string vodkaTestXml = Path.Combine(vodkaTestRoot, "data", "7952987A", "storage", "settings", "settings.xml");
+        Touch(vodkaTestXml);
+        File.WriteAllText(vodkaTestXml, "<settings><video><resolutionFullscreen>3840x2160</resolutionFullscreen><resolutionWindowed>1920x1080</resolutionWindowed></video><graphics><motionBlur value=\"true\"/></graphics></settings>");
+        string vodkaTestIni = Path.Combine(vodkaTestRoot, "data", "7952987A", "settings.ini");
+        Touch(vodkaTestIni);
+        File.WriteAllText(vodkaTestIni, "[picture]\nframe_rate = 60\n");
 
-        var qRes = Graphics.SaveQuickOption("corote", "resolution", "2560x1440");
+        var qRes = Graphics.SaveQuickOption("vodka-test", "resolution", "2560x1440");
         Check((bool)qRes["ok"] && (string)qRes["value"] == "2560x1440", "SaveQuickOption resolution succeeded");
-        string updatedXml = File.ReadAllText(coroteXml);
+        string updatedXml = File.ReadAllText(vodkaTestXml);
         Check(updatedXml.Contains("<resolutionFullscreen>2560x1440</resolutionFullscreen>") &&
               updatedXml.Contains("<resolutionWindowed>2560x1440</resolutionWindowed>") &&
               updatedXml.Contains("<motionBlur value=\"true\"/>"),
               "SaveQuickOption resolution updates settings.xml cleanly while preserving motionBlur");
-        Check(File.ReadAllText(coroteIni).Contains("resolution = 2560x1440"), "SaveQuickOption resolution updates settings.ini");
+        Check(File.ReadAllText(vodkaTestIni).Contains("resolution = 2560x1440"), "SaveQuickOption resolution updates settings.ini");
 
-        var qUp = Graphics.SaveQuickOption("corote", "upscaler", "taa");
-        Check((bool)qUp["ok"] && (string)qUp["value"] == "off", "SaveQuickOption normalizes upscaler=taa to off for VODKA/Corote schema");
-        Check(File.ReadAllText(coroteIni).Contains("upscaler = off"), "SaveQuickOption writes upscaler = off into settings.ini");
+        var qUp = Graphics.SaveQuickOption("vodka-test", "upscaler", "taa");
+        Check((bool)qUp["ok"] && (string)qUp["value"] == "off", "SaveQuickOption normalizes upscaler=taa to off for VODKA schema");
+        Check(File.ReadAllText(vodkaTestIni).Contains("upscaler = off"), "SaveQuickOption writes upscaler = off into settings.ini");
 
         // 4. IsD3D12CoreAtLeast checks real 1.620.2 DLL when available, rejects missing/dummy files
         string dummyD3d = Path.Combine(Paths.Cache, "dummy-d3d12core.dll");
@@ -1899,14 +1933,13 @@ class ProfileTests
         Check(!(bool)isD3dAtLeast.Invoke(null, new object[] { dummyD3d, 620 }), "IsD3D12CoreAtLeast rejects non-PE dummy file");
         Check(!(bool)isD3dAtLeast.Invoke(null, new object[] { Path.Combine(Paths.Cache, "missing-d3d12core.dll"), 620 }), "IsD3D12CoreAtLeast rejects missing file");
 
-        string realD3d = @"d:\GTAVI\HaruLauncher\builds\vodka-sixapples\bin\D3D12\D3D12Core.dll";
-        if (!File.Exists(realD3d)) realD3d = @"d:\GTAVI\HaruLauncher\builds\clancy\bin\D3D12\D3D12Core.dll";
-        string realSdl = @"d:\GTAVI\HaruLauncher\builds\vodka-sixapples\bin\SDL3.dll";
+        string realD3d = @"d:\GTAVI\HaruLauncher\cache\runtimes\D3D12\D3D12Core.dll";
+        string realSdl = @"d:\GTAVI\HaruLauncher\cache\runtimes\SDL3.dll";
         if (File.Exists(realD3d))
         {
             Check((bool)isD3dAtLeast.Invoke(null, new object[] { realD3d, 620 }), "IsD3D12CoreAtLeast accepts real D3D12Core.dll 1.620.2");
 
-            // 5. PreparePortDependencies offline local-seeding for Corote (no scripts/get-runtimes.ps1)
+            // 5. PreparePortDependencies offline local-seeding for VODKA (no scripts/get-runtimes.ps1)
             string donorBin = Path.Combine(Paths.Builds, "donor-seed", "bin");
             Directory.CreateDirectory(Path.Combine(donorBin, "D3D12"));
             File.Copy(realD3d, Path.Combine(donorBin, "D3D12", "D3D12Core.dll"), true);
@@ -1918,15 +1951,15 @@ class ProfileTests
             Directory.CreateDirectory(Path.Combine(donorBin, "xess"));
             File.WriteAllBytes(Path.Combine(donorBin, "xess", "libxess.dll"), bigDummy);
 
-            string targetCorote = Path.Combine(Paths.Builds, "corote-seed-test");
-            string targetExe = Path.Combine(targetCorote, "bin", "corote.exe");
+            string targetVodka = Path.Combine(Paths.Builds, "vodka-seed-test");
+            string targetExe = Path.Combine(targetVodka, "bin", "vodka.exe");
             Touch(targetExe);
-            string depWarn = Builds.PreparePortDependencies("corote", targetCorote, targetExe);
+            string depWarn = Builds.PreparePortDependencies("vodka-seed-test", targetVodka, targetExe);
             Check(string.IsNullOrEmpty(depWarn), "PreparePortDependencies offline seed returned no warning: " + depWarn);
-            Check((bool)isD3dAtLeast.Invoke(null, new object[] { Path.Combine(targetCorote, "bin", "D3D12", "D3D12Core.dll"), 620 }), "PreparePortDependencies seeded D3D12Core.dll >= 620");
-            Check(File.Exists(Path.Combine(targetCorote, "bin", "SDL3.dll")), "PreparePortDependencies seeded SDL3.dll");
-            Check(File.Exists(Path.Combine(targetCorote, "bin", "fsr", "amd_fidelityfx_loader_dx12.dll")), "PreparePortDependencies seeded FSR loader");
-            Check(File.Exists(Path.Combine(targetCorote, "bin", "xess", "libxess.dll")), "PreparePortDependencies seeded XeSS");
+            Check((bool)isD3dAtLeast.Invoke(null, new object[] { Path.Combine(targetVodka, "bin", "D3D12", "D3D12Core.dll"), 620 }), "PreparePortDependencies seeded D3D12Core.dll >= 620");
+            Check(File.Exists(Path.Combine(targetVodka, "bin", "SDL3.dll")), "PreparePortDependencies seeded SDL3.dll");
+            Check(File.Exists(Path.Combine(targetVodka, "bin", "fsr", "amd_fidelityfx_loader_dx12.dll")), "PreparePortDependencies seeded FSR loader");
+            Check(File.Exists(Path.Combine(targetVodka, "bin", "xess", "libxess.dll")), "PreparePortDependencies seeded XeSS");
         }
 
         // 6. Optimizer.PipelineLine captures 0x887E0003 D3D12 error into WarmupState()["error"]
@@ -1935,7 +1968,47 @@ class ProfileTests
         Check(!string.IsNullOrEmpty(capturedErr) && capturedErr.Contains("0x887E0003") && capturedErr.Contains("D3D12"),
               "PipelineLine captures D3D12 0x887E0003 error message: " + capturedErr);
 
-        Console.WriteLine("Resolution (LARP_RESOLUTION) & Corote runtime regression tests passed");
+        Console.WriteLine("Resolution (LARP_RESOLUTION) & VODKA runtime regression tests passed");
+    }
+
+    static void FrankensteinIntegrationTests()
+    {
+        var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        var detectPrefix = typeof(Builds).GetMethod("DetectRunnerEnvPrefix", flags);
+        var usesLarp = typeof(Builds).GetMethod("UsesLarpCliProtocol", flags);
+        var isVodkaSchema = typeof(Builds).GetMethod("IsVodkaSchemaBuild", flags);
+        Check(detectPrefix != null && usesLarp != null && isVodkaSchema != null, "Reflection located Frankenstein helper methods");
+
+        // 1. FrankensteinFeaturedBuild sits at index 0 of Catalog.Builds with exclusive=true
+        var cat = Catalog.Builds(false);
+        Check(cat.Count > 0 && (string)cat[0]["id"] == "frankenstein" &&
+              (string)cat[0]["repo"] == "luiksksk/frankenstein" &&
+              (bool)cat[0]["exclusive"],
+              "Frankenstein official port is featured at index 0");
+
+        // 2. SelectBuildPackage selects frankenstein.exe over codigo-fonte.zip / pecas-para-compilar.zip
+        var assets = new System.Collections.Generic.List<Map>
+        {
+            new Map { { "name", "codigo-fonte.zip" }, { "size", 23600347L }, { "browser_download_url", "https://example/codigo-fonte.zip" } },
+            new Map { { "name", "pecas-para-compilar.zip" }, { "size", 3226838L }, { "browser_download_url", "https://example/pecas.zip" } },
+            new Map { { "name", "frankenstein.exe" }, { "size", 50195456L }, { "browser_download_url", "https://example/frankenstein.exe" } },
+            new Map { { "name", "SHA256SUMS.txt" }, { "size", 256L }, { "browser_download_url", "https://example/SHA256SUMS.txt" } },
+            new Map { { "name", "update.txt" }, { "size", 204L }, { "browser_download_url", "https://example/update.txt" } }
+        };
+        var plan = Builds.SelectBuildPackage(assets, "amd", false, false);
+        Check(plan != null && plan.DisplayName == "frankenstein.exe" && plan.Kind == "exe",
+              "SelectBuildPackage selects frankenstein.exe and skips source/parts zips");
+
+        // 3. Suspect Native protocol & env prefix detection
+        string fExe = Path.Combine(Paths.Builds, "frankenstein", "bin", "frankenstein.exe");
+        Touch(fExe);
+        Check(Builds.IsFrankensteinBuild("frankenstein", fExe), "IsFrankensteinBuild matches id & exe");
+        Check(Builds.IsSuspectNativeBuild("frankenstein", fExe), "IsSuspectNativeBuild matches Frankenstein");
+        Check((string)detectPrefix.Invoke(null, new object[] { "frankenstein", fExe }) == "SUSPECT_NATIVE_", "DetectRunnerEnvPrefix returns SUSPECT_NATIVE_");
+        Check(!(bool)usesLarp.Invoke(null, new object[] { "frankenstein", fExe }), "Frankenstein does NOT use LARP --execute protocol");
+        Check(!(bool)isVodkaSchema.Invoke(null, new object[] { "frankenstein", fExe }), "Frankenstein is NOT classified as VODKA schema");
+
+        Console.WriteLine("Frankenstein official port integration tests passed");
     }
 
     static void ConcurrencyCrashSafetyTests()

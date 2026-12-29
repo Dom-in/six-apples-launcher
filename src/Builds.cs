@@ -10,75 +10,47 @@ namespace HaruLauncher
     public static class Builds
     {
         internal const string VodkaId = "vodka-custom";
-        public const string CoroteId = "corote";
-        public static string BundledCoroteZipPath
-        {
-            get { return Path.Combine(Paths.Cache, "corote-win64.zip"); }
-        }
-        private static int _coroteAutoProvisionAttempted;
+        public const string FrankensteinId = "frankenstein";
 
-        public static bool IsCoroteBuild(string id, string exe)
+        public static bool IsFrankensteinBuild(string id, string exe)
         {
-            if (string.Equals(id, CoroteId, StringComparison.OrdinalIgnoreCase)) return true;
-            if (!string.IsNullOrEmpty(exe) && string.Equals(Path.GetFileName(exe), "corote.exe", StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.Equals(id, FrankensteinId, StringComparison.OrdinalIgnoreCase)) return true;
+            if (!string.IsNullOrEmpty(exe) && string.Equals(Path.GetFileName(exe), "frankenstein.exe", StringComparison.OrdinalIgnoreCase)) return true;
             return false;
         }
 
-        public static string ReadBundledCoroteVersion()
+        public static bool IsSuspectNativeBuild(string id, string exe)
         {
-            try
+            if (IsFrankensteinBuild(id, exe)) return true;
+            if (!string.IsNullOrEmpty(exe))
             {
-                string vp = Path.Combine(Paths.Cache, "corote.version");
-                if (File.Exists(vp))
-                {
-                    string v = File.ReadAllText(vp).Trim();
-                    if (v.Length > 0) return v;
-                }
+                string leaf = Path.GetFileName(exe).ToLowerInvariant();
+                if (leaf == "suspect-native.exe" || leaf == "darner.exe") return true;
             }
-            catch { }
-            return "v1.0.0";
+            string resolved = ResolveExePath(id, exe);
+            if (!string.IsNullOrEmpty(resolved))
+            {
+                string leaf = Path.GetFileName(resolved).ToLowerInvariant();
+                if (leaf == "frankenstein.exe" || leaf == "suspect-native.exe" || leaf == "darner.exe") return true;
+            }
+            return string.Equals(DetectRunnerEnvPrefix(id, exe), "SUSPECT_NATIVE_", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static Dictionary<string, object> InstallBundledCorote()
+        private static string MapFrankensteinLang(string uiLang)
         {
-            string zip = BundledCoroteZipPath;
-            if (File.Exists(zip))
-            {
-                string ver = ReadBundledCoroteVersion();
-                Dictionary<string, object> res = Install(
-                    CoroteId,
-                    "Corote",
-                    zip,
-                    "https://github.com/haruzitz/Corote",
-                    "https://github.com/haruzitz/Corote",
-                    ver,
-                    "");
-                if (Json.Bool(Json.Opt(res, "ok"), false))
-                {
-                    res["bundled"] = true;
-                    res["version"] = ver;
-                    res["message"] = "Corote " + ver + " instalado e vinculado ao Six Apples Launcher.";
-                }
-                return res;
-            }
-            return DownloadRelease(CoroteId, true);
-        }
-
-        public static void AutoProvisionBundledCoroteIfEmpty()
-        {
-            try
-            {
-                if (System.Threading.Interlocked.Exchange(ref _coroteAutoProvisionAttempted, 1) != 0) return;
-                if (!File.Exists(BundledCoroteZipPath)) return;
-                if (Installed().Count > 0) return;
-                Dictionary<string, object> res = InstallBundledCorote();
-                if (Json.Bool(Json.Opt(res, "ok"), false))
-                    Log.Write("corote.autoprovision", "Corote " + ReadBundledCoroteVersion() + " instalado automaticamente.");
-            }
-            catch (Exception ex)
-            {
-                Log.Write("corote.autoprovision", ex.Message);
-            }
+            string l = (uiLang ?? "").Trim().ToLowerInvariant();
+            if (l.StartsWith("pt")) return "pt-BR";
+            if (l.StartsWith("zh-tw") || l.StartsWith("zh-hk")) return "zh-TW";
+            if (l.StartsWith("zh")) return "zh-CN";
+            if (l.StartsWith("en")) return "en";
+            if (l.StartsWith("es")) return "es";
+            if (l.StartsWith("fr")) return "fr";
+            if (l.StartsWith("de")) return "de";
+            if (l.StartsWith("ru")) return "ru";
+            if (l.StartsWith("tr")) return "tr";
+            if (l.StartsWith("pl")) return "pl";
+            if (l.StartsWith("cs")) return "cs";
+            return "auto";
         }
         internal static string VodkaExe
         {
@@ -127,7 +99,7 @@ namespace HaruLauncher
             }
             if (Kelvaroq.IsIsolatedTestRoot() && Environment.GetEnvironmentVariable("HARU_TEST_ALLOW_HOST_GAME") == "1")
                 return;
-            foreach (string name in new[] { "clancy", "clancy-launcher", "larp", "vodka", "vodka-launcher", "corote", "kovak", "tequila", "MiniXS", "whiskey-hybrid", "whiskey-hybrid-compat", "Kelvaroq", "kelvaroq", "kelvaroq-cli", "kelvaroq-engine", "kelvaroq-watch", "victory-amd", "victory", "victory-bogdy", "darner", "mothercore", "leila", "miranda", "luna", "mandy", "oceandrive", "jaxe", "vesper", "shadder", "bandaid", "dagorhir", "vividia", "kaixabank", VodkaId })
+            foreach (string name in new[] { "clancy", "clancy-launcher", "larp", "vodka", "vodka-launcher", "frankenstein", "suspect-native", "kovak", "tequila", "MiniXS", "whiskey-hybrid", "whiskey-hybrid-compat", "Kelvaroq", "kelvaroq", "kelvaroq-cli", "kelvaroq-engine", "kelvaroq-watch", "victory-amd", "victory", "victory-bogdy", "darner", "mothercore", "leila", "miranda", "luna", "mandy", "oceandrive", "jaxe", "vesper", "shadder", "bandaid", "dagorhir", "vividia", "kaixabank", VodkaId })
                 foreach (var game in Process.GetProcessesByName(name))
                     using (game)
                         if (!game.HasExited) throw new IOException("Feche o jogo antes de continuar (" + game.ProcessName + " · PID " + game.Id + ").");
@@ -223,6 +195,7 @@ namespace HaruLauncher
         {
             if (string.IsNullOrEmpty(lower)) return true;
             if (lower.Contains("source") || lower.Contains("-src.") || lower.Contains("_src.") ||
+                lower.Contains("codigo-fonte") || lower.Contains("pecas-para-compilar") || lower.Contains("compilar") ||
                 lower.Contains("linux") || lower.Contains("macos") || lower.Contains("darwin") || lower.Contains("osx") ||
                 lower.Contains("symbols") || lower.Contains(".pdb") || lower.Contains("sha256") ||
                 lower.Contains(".sig") || lower.Contains(".asc") || lower.Contains("license") ||
@@ -484,11 +457,13 @@ namespace HaruLauncher
 
         public static Dictionary<string, object> DownloadRelease(string id, bool install)
         {
+            if (string.Equals(id, "corote", StringComparison.OrdinalIgnoreCase))
+                return new Dictionary<string, object> { { "ok", false }, { "error", "Build descontinuada." } };
             Dictionary<string, object> build = null;
             foreach (Dictionary<string, object> candidate in Catalog.Builds(false))
                 if (Json.Str(Json.Opt(candidate, "id"), "") == id) { build = candidate; break; }
-            if (build == null && string.Equals(id, CoroteId, StringComparison.OrdinalIgnoreCase))
-                build = Catalog.CoroteFeaturedBuild();
+            if (build == null && string.Equals(id, FrankensteinId, StringComparison.OrdinalIgnoreCase))
+                build = Catalog.FrankensteinFeaturedBuild();
             if (build == null) return new Dictionary<string, object> { { "ok", false }, { "error", "Build nao encontrada no catalogo." } };
 
             string repo = Json.Str(Json.Opt(build, "repo"), "");
@@ -620,8 +595,7 @@ namespace HaruLauncher
             }
             string exe = Optimizer.FindGameExecutable(buildId);
             string exeLeaf = string.IsNullOrEmpty(exe) ? "" : Path.GetFileName(exe);
-            return string.Equals(exeLeaf, "vodka.exe", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(exeLeaf, "corote.exe", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(exeLeaf, "vodka.exe", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string ResolveExePath(string buildId, string exeOrDir)
@@ -701,6 +675,7 @@ namespace HaruLauncher
         internal static string DetectRunnerEnvPrefix(string buildId, string exePath)
         {
             if (IsKelvaroqBuild(buildId, exePath)) return "";
+            if (IsFrankensteinBuild(buildId, exePath)) return "SUSPECT_NATIVE_";
             string exe = ResolveExePath(buildId, exePath);
             if (IsVictoryBogdyBuild(buildId, exePath))
             {
@@ -733,10 +708,11 @@ namespace HaruLauncher
 
             if (string.IsNullOrEmpty(exe)) return "";
             string leaf = Path.GetFileName(exe).ToLowerInvariant();
+            if (leaf == "frankenstein.exe" || leaf == "suspect-native.exe" || leaf == "darner.exe") return "SUSPECT_NATIVE_";
             if (leaf == "clancy.exe") return "CLANCY_";
             if (leaf == "kovak.exe") return "KOVAK_";
             if (leaf == "tequila.exe") return "TEQUILA_";
-            if (leaf == "vodka.exe" || leaf == "corote.exe" || leaf == "vodka-custom.exe" ||
+            if (leaf == "vodka.exe" || leaf == "vodka-custom.exe" ||
                 leaf == "whiskey-hybrid.exe" || leaf == "whiskey-hybrid-compat.exe" ||
                 leaf == "minixs.exe" || leaf == "larp.exe" || leaf == "larp-amd.exe" || leaf == "larp-xmem.exe")
                 return "LARP_";
@@ -754,7 +730,8 @@ namespace HaruLauncher
                 }
                 string ascii = System.Text.Encoding.GetEncoding(28591).GetString(File.ReadAllBytes(exe));
                 string detected = "";
-                if (ascii.Contains("KOVAK_GAME_DIR")) detected = "KOVAK_";
+                if (ascii.Contains("SUSPECT_NATIVE_GAME_DIR")) detected = "SUSPECT_NATIVE_";
+                else if (ascii.Contains("KOVAK_GAME_DIR")) detected = "KOVAK_";
                 else if (ascii.Contains("CLANCY_GAME_DIR")) detected = "CLANCY_";
                 else if (ascii.Contains("LARP_GAME_DIR")) detected = "LARP_";
                 else
@@ -784,6 +761,7 @@ namespace HaruLauncher
 
         internal static bool IsVodkaSchemaBuild(string buildId, string exePath)
         {
+            if (IsSuspectNativeBuild(buildId, exePath)) return false;
             if (IsVodkaBuild(buildId) ||
                 IsWhiskeyHybridBuild(buildId, exePath) ||
                 IsMiniXsBuild(buildId, exePath) ||
@@ -796,6 +774,7 @@ namespace HaruLauncher
         internal static bool UsesLarpCliProtocol(string buildId, string exePath)
         {
             if (IsKelvaroqBuild(buildId, exePath)) return false;
+            if (IsSuspectNativeBuild(buildId, exePath)) return false;
             if (IsVictoryBogdyBuild(buildId, exePath)) return true;
             if (string.Equals(buildId, "clancy", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(buildId, "kaique", StringComparison.OrdinalIgnoreCase) ||
@@ -810,7 +789,7 @@ namespace HaruLauncher
             if (!string.IsNullOrEmpty(exePath))
             {
                 string leaf = Path.GetFileName(exePath).ToLowerInvariant();
-                if (leaf == "clancy.exe" || leaf == "vodka.exe" || leaf == "corote.exe" || leaf == "kovak.exe" || leaf == "tequila.exe" ||
+                if (leaf == "clancy.exe" || leaf == "vodka.exe" || leaf == "kovak.exe" || leaf == "tequila.exe" ||
                     leaf == "whiskey-hybrid.exe" || leaf == "whiskey-hybrid-compat.exe" ||
                     leaf == "larp.exe" || leaf == "larp-amd.exe" || leaf == "larp-xmem.exe" || leaf == "minixs.exe")
                     return true;
@@ -918,7 +897,7 @@ namespace HaruLauncher
                         entry["modsDir"] = Kelvaroq.ModsDir();
                     }
                     entry["exe"] = exe;
-                    if (IsCoroteBuild(id, exe)) entry["isCorote"] = true;
+                    if (IsFrankensteinBuild(id, exe)) entry["isFrankenstein"] = true;
                     bool hasExe = exe.Length > 0 && File.Exists(exe);
                     entry["exeExists"] = hasExe;
                     entry["saveTransfer"] = id == "clancy" || id == "kaique" || id == "larpcity" ||
@@ -1364,8 +1343,8 @@ namespace HaruLauncher
         internal static bool NeedsVodkaCoreRuntimes(string id, string exePath)
         {
             if (string.Equals(id, "clancy", StringComparison.OrdinalIgnoreCase)) return false;
-            if (IsKelvaroqBuild(id, exePath)) return false;
-            return IsCoroteBuild(id, exePath) || IsVodkaSchemaBuild(id, exePath) || UsesLarpCliProtocol(id, exePath);
+            if (IsKelvaroqBuild(id, exePath) || IsSuspectNativeBuild(id, exePath)) return false;
+            return IsVodkaSchemaBuild(id, exePath) || UsesLarpCliProtocol(id, exePath);
         }
 
         private static bool IsComponentPrimaryPresent(RuntimeComponentSpec spec, string folder)
@@ -1431,6 +1410,9 @@ namespace HaruLauncher
                     }
                 }
             }
+
+            if (Kelvaroq.IsIsolatedTestRoot() && Environment.GetEnvironmentVariable("HARU_TEST_OFFLINE_RUNTIMES") == "1")
+                return false;
 
             // Tier 3: Download directly with SHA-256 verification
             string stage = Path.Combine(Paths.Cache, "rt-" + spec.Id.ToLowerInvariant() + "-" + Guid.NewGuid().ToString("N"));
@@ -2279,8 +2261,7 @@ namespace HaruLauncher
             string exeName = Path.GetFileName(psi.FileName);
             bool isStockVodka = !isExternalCustom && !isBogdyPrefix && !isRdnaFork &&
                 string.Equals(pfx, "LARP_", StringComparison.OrdinalIgnoreCase) &&
-                (string.Equals(exeName, "vodka.exe", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(exeName, "corote.exe", StringComparison.OrdinalIgnoreCase));
+                string.Equals(exeName, "vodka.exe", StringComparison.OrdinalIgnoreCase);
 
             string name = Json.Str(Json.PathGetRaw(hardware, "gpu.name"), "");
             int mb = Json.Int(Json.PathGetRaw(hardware, "gpu.vramMb"), 0);
@@ -2377,13 +2358,6 @@ namespace HaruLauncher
                 })
                 {
                     env.Remove(pfx + k);
-                }
-                if (string.Equals(exeName, "corote.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(pfx + "LAZY_PIPELINES")))
-                        env[pfx + "LAZY_PIPELINES"] = "1";
-                    if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(pfx + "LAZY_DRAWN_REPLAY")))
-                        env[pfx + "LAZY_DRAWN_REPLAY"] = "1";
                 }
                 ApplyConfiguredResolutionEnv(env, pfx, ini);
                 ApplyVodkaInputConflictGuardWithPrefix(env, bin, GameFolder(), pfx);
@@ -3278,14 +3252,15 @@ namespace HaruLauncher
             bool whiskeyHybrid = !externalVodka && !isKelvaroq && !catalogVodka && IsWhiskeyHybridBuild(buildId, exe);
             bool miniXs = !externalVodka && !isKelvaroq && !catalogVodka && !whiskeyHybrid && IsMiniXsBuild(buildId, exe);
             bool victoryBogdy = !externalVodka && !isKelvaroq && !catalogVodka && !whiskeyHybrid && !miniXs && IsVictoryBogdyBuild(buildId, exe);
-            bool kovakOrFork = !externalVodka && !isKelvaroq && !catalogVodka && !whiskeyHybrid && !miniXs && !victoryBogdy &&
+            bool isSuspectNative = !isKelvaroq && IsSuspectNativeBuild(buildId, exe);
+            bool kovakOrFork = !externalVodka && !isKelvaroq && !isSuspectNative && !catalogVodka && !whiskeyHybrid && !miniXs && !victoryBogdy &&
                 (IsKovakBuild(buildId, exe) || (runnerPrefix.Length > 0 && !string.Equals(runnerPrefix, "CLANCY_", StringComparison.OrdinalIgnoreCase) && !larp));
-            bool larpCli = !isKelvaroq && UsesLarpCliProtocol(buildId, exe);
+            bool larpCli = !isKelvaroq && !isSuspectNative && UsesLarpCliProtocol(buildId, exe);
 
-            if (!externalVodka && !isKelvaroq)
+            if (!externalVodka && !isKelvaroq && !isSuspectNative)
             {
                 PreparePortDependencies(buildId, buildRoot, exe);
-                if (IsCoroteBuild(buildId, exe) || IsVodkaSchemaBuild(buildId, exe))
+                if (IsVodkaSchemaBuild(buildId, exe))
                 {
                     string binDirCheck = Path.GetDirectoryName(exe);
                     string d3dCoreCheck = Path.Combine(binDirCheck, "D3D12", "D3D12Core.dll");
@@ -3304,6 +3279,7 @@ namespace HaruLauncher
             }
 
             Dictionary<string, object> hwReport = Hardware.Report();
+            string suspectLang = MapFrankensteinLang(Convert.ToString(Config.Get("ui.language", "pt")));
             string budgetArgs = "";
             if (isKelvaroq)
             {
@@ -3332,6 +3308,18 @@ namespace HaruLauncher
                     }
                     workingDirectory = Path.GetDirectoryName(exe);
                 }
+            }
+            else if (isSuspectNative)
+            {
+                string cfgConsole = Graphics.ConsoleTargetFor(buildId);
+                int hwVramMb = Json.Int(Json.PathGetRaw(hwReport, "gpu.vramMb"), 0);
+                string defaultConsole = (hwVramMb >= 11500) ? "series-x" : "series-s";
+                string consoleArg = (cfgConsole == "series-s" || cfgConsole == "series-x")
+                    ? cfgConsole
+                    : defaultConsole;
+                arguments = "run \"" + gameExe.Replace("\"", "\\\"") + "\" --console " + consoleArg + " --lang " + suspectLang +
+                    (string.IsNullOrWhiteSpace(extraArgs) ? "" : " " + extraArgs.Trim());
+                workingDirectory = Path.GetDirectoryName(exe);
             }
             else if (larpCli)
             {
@@ -3401,6 +3389,17 @@ namespace HaruLauncher
                 if (isKelvaroqEngine)
                 {
                     ConfigureKelvaroqEngineEnv(psi, hwReport, buildId, buildRoot, workingDirectory, gameFolder);
+                }
+                else if (isSuspectNative)
+                {
+                    psi.EnvironmentVariables["SUSPECT_NATIVE_GAME_DIR"] = gameFolder;
+                    psi.EnvironmentVariables["SUSPECT_NATIVE_DATA_DIR"] = Path.Combine(buildRoot, "data");
+                    psi.EnvironmentVariables["SUSPECT_NATIVE_CACHE_DIR"] = Path.Combine(buildRoot, "cache");
+                    psi.EnvironmentVariables["SUSPECT_NATIVE_CONTROLS_INI"] = Path.Combine(buildRoot, "controls.ini");
+                    psi.EnvironmentVariables["SUSPECT_NATIVE_LANGUAGE"] = suspectLang;
+                    psi.EnvironmentVariables["SUSPECT_NATIVE_NO_UPDATE"] = "1";
+                    Dictionary<string, string> snIni = LiveSync.ReadIniPairsShared(Path.Combine(buildRoot, "data", "7952987A", "settings.ini"));
+                    ApplyConfiguredResolutionEnv(psi.EnvironmentVariables, "SUSPECT_NATIVE_", snIni);
                 }
                 else if (!isKelvaroq)
                 {

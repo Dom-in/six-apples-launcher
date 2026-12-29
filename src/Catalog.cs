@@ -135,11 +135,24 @@ namespace HaruLauncher
         {
             if (builds == null) builds = new List<Dictionary<string, object>>();
             builds.RemoveAll(build => string.Equals(Json.Str(Json.Opt(build, "source"), ""), "buildwatch", StringComparison.OrdinalIgnoreCase));
+            // Strip discontinued Corote entries and deduplicate official featured builds
             builds.RemoveAll(build =>
-                (Json.Str(Json.Opt(build, "id"), "") == "clancy" || Json.Str(Json.Opt(build, "id"), "") == HaruLauncher.Builds.CoroteId) &&
-                Json.Str(Json.Opt(build, "source"), "") == "haru");
+            {
+                string bid = Json.Str(Json.Opt(build, "id"), "");
+                string brepo = Json.Str(Json.Opt(build, "repo"), "");
+                string burl = Json.Str(Json.Opt(build, "repoUrl"), "");
+                if (string.Equals(bid, "corote", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(brepo, "haruzitz/Corote", StringComparison.OrdinalIgnoreCase) ||
+                    burl.IndexOf("haruzitz/Corote", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+                if (string.Equals(bid, HaruLauncher.Builds.FrankensteinId, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(brepo, "luiksksk/frankenstein", StringComparison.OrdinalIgnoreCase) ||
+                    burl.IndexOf("luiksksk/frankenstein", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+                return bid == "clancy" && Json.Str(Json.Opt(build, "source"), "") == "haru";
+            });
             builds.Insert(0, HaruFeaturedBuild());
-            builds.Insert(0, CoroteFeaturedBuild());
+            builds.Insert(0, FrankensteinFeaturedBuild());
             return builds;
         }
 
@@ -351,52 +364,39 @@ namespace HaruLauncher
             }
         }
 
-        public static Dictionary<string, object> CoroteFeaturedBuild()
+        public static Dictionary<string, object> FrankensteinFeaturedBuild()
         {
-            bool bundled = File.Exists(HaruLauncher.Builds.BundledCoroteZipPath);
-            string ver = "v1.0.0";
-            string verPath = Path.Combine(Paths.Cache, "corote.version");
-            if (File.Exists(verPath))
-            {
-                try
-                {
-                    string v = File.ReadAllText(verPath).Trim();
-                    if (v.Length > 0) ver = v;
-                }
-                catch { }
-            }
             return new Dictionary<string, object>
             {
-                { "id", HaruLauncher.Builds.CoroteId },
-                { "name", "Corote v1.0" },
-                { "author", "haruzitz (Six Apples)" },
+                { "id", HaruLauncher.Builds.FrankensteinId },
+                { "name", "Frankenstein" },
+                { "author", "luiksksk · Six Apples Oficial" },
                 { "source", "haru" },
                 { "exclusive", true },
-                { "featured", true },
-                { "bundled", bundled },
-                { "version", ver },
-                { "score", 99 },
-                { "fps", 60 },
-                { "stability", 0.99 },
+                { "official", true },
+                { "score", 92 },
+                { "fps", 38 },
                 { "reportedVramGb", 8 },
                 { "reportedRamGb", 16 },
+                { "stability", 0.9 },
                 { "status", "Playable" },
                 { "verified", true },
-                { "vendor", new List<string> { "amd", "nvidia" } },
+                { "vendor", new List<string> { "amd", "nvidia", "intel" } },
                 { "os", "windows" },
-                { "repo", "haruzitz/Corote" },
-                { "repoUrl", "https://github.com/haruzitz/Corote" },
-                { "releasesUrl", "https://github.com/haruzitz/Corote/releases" },
-                { "summary", "Port oficial exclusivo do Six Apples Launcher — construído sobre VODKA v0.9.2 com DLSS 5 Neural Rendering (AMD + NVIDIA), gestão inteligente para 8 GB de VRAM, 6-core anti-stutter e atalho HOME deixando F6/F9 livres para o Six Apples Trainer." },
+                { "repo", "luiksksk/frankenstein" },
+                { "repoUrl", "https://github.com/luiksksk/frankenstein" },
+                { "releasesUrl", "https://github.com/luiksksk/frankenstein/releases" },
+                { "version", "v0.2.2" },
+                { "summary", "Port oficial em destaque do Six Apples Launcher (base Suspect Native 3.0.1 / GPL-3.0). Corrige superfícies pretas em AMD, reduz uso de VRAM, baixa DLSS/FSR/XeSS automaticamente e abre menu in-game em F1." },
                 { "pros", new List<string>
                     {
-                        bundled ? "Incluído neste instalador — instalação offline em segundos" : "Exclusivo Six Apples com vínculo automático ao Trainer v2.0.1",
-                        "DLSS 5 Neural Rendering unificado (AMD RDNA 3/4 + NVIDIA RTX)",
-                        "Gestão inteligente para 8 GB de VRAM (LARP_HAIR_TILED + LARP_CARD_POOL + auto-budget)",
-                        "6-Core anti-stutter (VIKING_PIPELINE_DROP_MS=3000 + HUD em HOME)"
+                        "Correção de superfícies e texturas pretas em placas AMD",
+                        "Auto-download de DLSS (RTX), FSR e XeSS + geração de quadros",
+                        "Preset Média-alta e menor uso de VRAM para placas de 8 GB",
+                        "Saves, controles e atualizações integrados ao Six Apples"
                     }
                 },
-                { "cons", new List<string> { "Requer sua própria cópia legal de GTA VI (game_scarlett_master.exe)" } },
+                { "cons", new List<string> { "Primeira abertura prepara os shaders localmente (requer sua cópia legal 1.0.2.1)" } },
                 { "sourceRank", 1 },
                 { "customInstall", true }
             };

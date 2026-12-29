@@ -20,7 +20,7 @@ namespace HaruLauncher
     {
         public const string Id = "six-apples-trainer";
         public const string TrainerRepo = "haruzitz/six-apples-trainer";
-        public const string DefaultVersion = "2.0.1";
+        public const string DefaultVersion = "2.0.2";
         public const string ManagedIndexFileName = "haru-managed-trainer.txt";
         public const string BridgeFileName = "six_apples_trainer_bridge.json";
 
@@ -130,6 +130,22 @@ namespace HaruLauncher
         public static bool IsGloballyEnabled()
         {
             return Json.Bool(Json.Opt(LoadSettings(), "enabled"), true);
+        }
+
+        public static bool IsActiveForBuild(string buildId)
+        {
+            if (!Installed) return false;
+            Dictionary<string, object> s = LoadSettings();
+            if (!Json.Bool(Json.Opt(s, "enabled"), true)) return false;
+            if (!string.IsNullOrEmpty(buildId))
+            {
+                foreach (object item in Json.Arr(Json.Opt(s, "disabledBuilds")))
+                {
+                    if (string.Equals(Json.Str(item, ""), buildId, StringComparison.OrdinalIgnoreCase))
+                        return false;
+                }
+            }
+            return true;
         }
 
         // ------------------------------------------------------------------ Atomic JSON Persistence
@@ -1202,7 +1218,8 @@ namespace HaruLauncher
             WriteTextAtomic(indexPath, string.Join("\n", deployed.ToArray()));
 
             // Ensure VISE runtime + vise.ini (enable_overlay=true, enable_luau_watch=true)
-            // AFTER six_apples_trainer.luau is on disk, and remove duplicate vise-menu.asi when disallowed.
+            // AFTER six_apples_trainer.luau is on disk, and remove duplicate/competing trainers when disallowed.
+            PurgeCompetingTrainersFromBin(binDir);
             Essentials.Package visePkg = Essentials.EffectiveViseRunner();
             if (File.Exists(Path.Combine(binDir, "vise_core.dll")) ||
                 File.Exists(Path.Combine(Paths.Cache, visePkg.Name)) ||
@@ -1210,6 +1227,7 @@ namespace HaruLauncher
             {
                 try { Essentials.EnsureViseRuntime(binDir); } catch { }
             }
+            try { Essentials.SanitizeViseFrameGenOverlay(binDir); } catch { }
             if (!Essentials.IsViseMenuAllowed(binDir))
             {
                 string staleViseMenuAfter = Path.Combine(binDir, "plugins", "vise-menu.asi");
@@ -1219,6 +1237,50 @@ namespace HaruLauncher
                 }
             }
             return true;
+        }
+
+        public static void PurgeCompetingTrainersFromBin(string binDir)
+        {
+            if (string.IsNullOrEmpty(binDir) || !Directory.Exists(binDir)) return;
+            string[] competingFiles = new string[]
+            {
+                Path.Combine(binDir, "plugins", "Kerosene.asi"),
+                Path.Combine(binDir, "mods", "Kerosene.asi"),
+                Path.Combine(binDir, "plugins", "vise-menu.asi"),
+                Path.Combine(binDir, "mods", "BogdyMenu.asi"),
+                Path.Combine(binDir, "plugins", "BogdyMenu.asi"),
+                Path.Combine(binDir, "mods", "ViceMenu.asi"),
+                Path.Combine(binDir, "plugins", "ViceMenu.asi"),
+                Path.Combine(binDir, "ViceMenu.asi"),
+                Path.Combine(binDir, "mods", "MenyooDX12.dll"),
+                Path.Combine(binDir, "mods", "GTM_Host.dll"),
+                Path.Combine(binDir, "mods", "GTM_PC.asi"),
+                Path.Combine(binDir, "scripts", "kirito_trainer.luau"),
+                Path.Combine(binDir, "scripts", "vise_trainer.luau")
+            };
+            foreach (string f in competingFiles)
+            {
+                if (File.Exists(f))
+                {
+                    try { File.Delete(f); } catch { }
+                }
+            }
+            string[] competingDirs = new string[]
+            {
+                Path.Combine(binDir, "plugins", "Kerosene"),
+                Path.Combine(binDir, "mods", "Kerosene"),
+                Path.Combine(binDir, "mods", "BogdyMenu"),
+                Path.Combine(binDir, "mods", "menyooStuff"),
+                Path.Combine(binDir, "mods", "GTM"),
+                Path.Combine(binDir, "scripts", "kirito_trainer")
+            };
+            foreach (string d in competingDirs)
+            {
+                if (Directory.Exists(d))
+                {
+                    try { Directory.Delete(d, true); } catch { }
+                }
+            }
         }
 
         private static void RemoveManagedFiles(string binDir)
@@ -1248,7 +1310,7 @@ namespace HaruLauncher
                 foreach (Process p in Process.GetProcesses())
                 {
                     string n = (p.ProcessName ?? "").ToLowerInvariant();
-                    if (n.StartsWith("vodka") || n.StartsWith("larp") || n.StartsWith("corote") || n.StartsWith("game_scarlett"))
+                    if (n.StartsWith("vodka") || n.StartsWith("larp") || n.StartsWith("frankenstein") || n.StartsWith("suspect") || n.StartsWith("game_scarlett"))
                         return true;
                 }
             }

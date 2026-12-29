@@ -35,7 +35,7 @@ public static class Essentials {
     internal static readonly Package trueKeysPkg=new Package("keys","FiveNine/truekeys","0.4.4","truekeys-0.4.4-windows.zip","07ACA668F166BD896512E932180BB188855A1E194ADD10555A74284DA28CE8D5");
     internal static readonly Package nativeHook=new Package("native","rdtg/native-settings","0.2.1","NativeSettings-scripthookvi-v0.2.1.zip","AB5B996A1862FAB4D19498D18BFB8ECAC3A1DF312639488FC6C46150717353E1");
     internal static readonly Package nativeVise=new Package("native","rdtg/native-settings","0.2.1","NativeSettings-vise-v0.2.1.zip","A6630A414CAC2F0E3DC10C835FBEC04F441FB6A98F66C35F52A81AEE5C788952");
-    internal static readonly Package viseRunner=new Package("vise","letilav0/VISE","0.9.8","VISE-Runner-Bundle-0.9.8-windows-x64.zip","5D1E76C053630D163497635390DA769F77DCA5F99097079C472ED06BF4919F35");
+    internal static readonly Package viseRunner=new Package("vise","letilav0/VISE","0.9.9","VISE-Runner-Bundle-0.9.9-windows-x64.zip","7889C68A31F7B776918AAEAFE818EC5568B9F1DC57898EC33D30CCD3DFAA92F1");
     internal static readonly Package discordRpc=new Package("rpc","michaelpopi1/GTA-VI-Rich-Presence","1.0.3","gta6-discord-rpc-windows-x64.zip","424FAE862FD7728A711862CBC1F115865AECCDED70ADE9C4EEDAB1DBDD9872A1");
     internal static readonly Package viceCrash=new Package("crash","PEVsufferer/ViceCrash","1.2.0","ViceCrash-v1.2.0-win64.zip","65CDF5E0C396DB177FBA241D058F922E73400C643BB80134884D17F1C7243826");
     internal static readonly Package[] baseline={
@@ -325,6 +325,7 @@ public static class Essentials {
             RetireLegacyScriptHook(bin);
             SyncViseCoreFromDirectory(modRoot,bin,needViseVfs,isLarpFamily,allowViseMenu);
             SanitizeViseNativeMap(bin);
+            SanitizeViseFrameGenOverlay(bin);
             EnsureViseOverlaySafety(bin);
             return;
         }
@@ -339,6 +340,7 @@ public static class Essentials {
            (!allowViseMenu||File.Exists(Path.Combine(pluginsDir,"vise-menu.asi")))&&
            isCurrent){
             SanitizeViseNativeMap(bin);
+            SanitizeViseFrameGenOverlay(bin);
             EnsureViseOverlaySafety(bin);
             return;
         }
@@ -346,6 +348,7 @@ public static class Essentials {
         if(File.Exists(core)&&File.Exists(xinput)&&File.Exists(viceHook)&&File.Exists(luau)&&isCurrent){
             if(!needViseVfs&&!allowViseMenu){
                 SanitizeViseNativeMap(bin);
+                SanitizeViseFrameGenOverlay(bin);
                 EnsureViseOverlaySafety(bin);
                 return;
             }
@@ -387,7 +390,60 @@ public static class Essentials {
             }
         }
         SanitizeViseNativeMap(bin);
+        SanitizeViseFrameGenOverlay(bin);
         EnsureViseOverlaySafety(bin);
+    }
+    // Fixes alternating-frame DX12 ImGui HUD flickering under FSR3 / XeSS / DLSS Frame Generation:
+    // VISE 0.9.x checks `completed >= command_list_fence_` (1-frame lag) right before its 8-slot
+    // `imgui_frame_fences_[imgui_slot]` ring check, causing every pacer Present to skip overlay draw.
+    // D3D12 allows CommandList::Reset immediately after ExecuteCommandLists while the 8-slot allocator
+    // ring protects GPU execution; bypassing the 1-frame check lets all FG frames render smoothly.
+    public static bool SanitizeViseFrameGenOverlay(string bin){
+        try{
+            if(string.IsNullOrEmpty(bin))return false;
+            string dllPath=Path.Combine(bin,"vise_core.dll");
+            if(!File.Exists(dllPath))return false;
+            byte[] b=File.ReadAllBytes(dllPath);
+            if(b.Length<65536)return false;
+            // Prefix: mov r14,rax; cmp rax,-1; jne +10; mov eax,0x887A0005; jmp <disp32>; cmp r14,[rsi+208h]; jae/jmp +0x4B
+            byte[] pre1={0x4C,0x8B,0xF0,0x48,0x83,0xF8,0xFF,0x75,0x0A,0xB8,0x05,0x00,0x7A,0x88,0xE9};
+            byte[] pre2={0x4C,0x3B,0xB6,0x08,0x02,0x00,0x00};
+            // Target at +0x4B: cmp r14,[rsi+rbx*8+478h]
+            byte[] ringCheck={0x4C,0x3B,0xB4,0xDE,0x78,0x04,0x00,0x00};
+            int patchIdx=-1;
+            for(int i=0;i<=b.Length-128;i++){
+                bool ok=true;
+                for(int j=0;j<pre1.Length;j++){if(b[i+j]!=pre1[j]){ok=false;break;}}
+                if(!ok)continue;
+                int p2=i+pre1.Length+4;
+                for(int j=0;j<pre2.Length;j++){if(b[p2+j]!=pre2[j]){ok=false;break;}}
+                if(!ok)continue;
+                int jcc=p2+pre2.Length;
+                byte disp=b[jcc+1];
+                if(disp!=0x4B||(b[jcc]!=0x73&&b[jcc]!=0xEB))continue;
+                int target=jcc+2+disp;
+                if(target+ringCheck.Length>b.Length)continue;
+                for(int j=0;j<ringCheck.Length;j++){if(b[target+j]!=ringCheck[j]){ok=false;break;}}
+                if(!ok)continue;
+                if(patchIdx>=0)return false; // Ambiguous match safety abort
+                patchIdx=jcc;
+            }
+            if(patchIdx<0||b[patchIdx]==0xEB)return false;
+            b[patchIdx]=0xEB;
+            string tmp=dllPath+"."+Guid.NewGuid().ToString("N")+".tmp";
+            File.WriteAllBytes(tmp,b);
+            try{
+                File.Replace(tmp,dllPath,null);
+            }catch{
+                File.Copy(tmp,dllPath,true);
+                try{File.Delete(tmp);}catch{}
+            }
+            Log.Write("essentials.vise","Patched 1-frame FG overlay skip in "+dllPath);
+            return true;
+        }catch(Exception ex){
+            Log.Write("essentials.vise","SanitizeViseFrameGenOverlay failed: "+ex.Message);
+            return false;
+        }
     }
     public static bool SanitizeViseNativeMap(string bin){
         try{
@@ -610,7 +666,7 @@ public static class Essentials {
         Map cfg=File.Exists(cfgPath)?Json.Obj(Json.Parse(File.ReadAllText(cfgPath,Encoding.UTF8))):new Map();
         if(Field(cfg,"application_id")=="")cfg["application_id"]="1581823566062686361";
         if(!cfg.ContainsKey("poll_interval_sec"))cfg["poll_interval_sec"]=2.5;
-        cfg["process_names"]=new[]{"clancy.exe","larp.exe","corote.exe","vodka.exe","kovak.exe","tequila.exe","whiskey-hybrid.exe","whiskey-hybrid-compat.exe","MiniXS.exe","victory.exe","victory-amd.exe","game_scarlett_master.exe","cnf-larp.exe","xmem","vesper"};
+        cfg["process_names"]=new[]{"clancy.exe","larp.exe","frankenstein.exe","suspect-native.exe","vodka.exe","kovak.exe","tequila.exe","whiskey-hybrid.exe","whiskey-hybrid-compat.exe","MiniXS.exe","victory.exe","victory-amd.exe","game_scarlett_master.exe","cnf-larp.exe","xmem","vesper"};
         Map pathsObj=Json.Obj(Json.Opt(cfg,"paths"));
         pathsObj["vise_json"]=Path.Combine(bin,"scripts",".data","discord_rpc.json");
         pathsObj["larp_data_dir"]=string.IsNullOrEmpty(buildId)?"auto":Path.Combine(Paths.Builds,buildId,"data");

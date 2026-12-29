@@ -77,7 +77,6 @@ namespace HaruLauncher
             {
                 try
                 {
-                    Builds.AutoProvisionBundledCoroteIfEmpty();
                     HealInstalledModsPaths();
                     Reconcile("startup");
                     SyncModsToAllBuilds("startup");
@@ -460,7 +459,7 @@ namespace HaruLauncher
 
         internal static bool AnyRunnerProcessOpen()
         {
-            foreach (string name in new[] { "clancy", "larp", "corote", "vodka", "vodka-custom", "kovak", "tequila", "whiskey-hybrid", "whiskey-hybrid-compat", "minixs", "victory", "victory-amd", "sherex", "donnie", "kelvaroq", "kelvaroq-cli", "kelvaroq-engine" })
+            foreach (string name in new[] { "clancy", "larp", "frankenstein", "suspect-native", "vodka", "vodka-custom", "kovak", "tequila", "whiskey-hybrid", "whiskey-hybrid-compat", "minixs", "victory", "victory-amd", "sherex", "donnie", "kelvaroq", "kelvaroq-cli", "kelvaroq-engine" })
             {
                 try
                 {
@@ -1661,6 +1660,21 @@ namespace HaruLauncher
                 }
             }
 
+            bool trainerActiveForBuild = Trainer.IsActiveForBuild(buildId);
+            if (trainerActiveForBuild)
+            {
+                StripCompetingTrainers(desired);
+                StripCompetingTrainers(desiredPlugins);
+                StripCompetingTrainers(desiredScripts);
+                StripCompetingTrainers(desiredRootMods);
+                List<string> dropAdditive = new List<string>();
+                foreach (string ak in additiveFiles.Keys)
+                {
+                    if (IsCompetingTrainerRel(ak)) dropAdditive.Add(ak);
+                }
+                foreach (string ak in dropAdditive) additiveFiles.Remove(ak);
+            }
+
             SyncManagedTree(modsDest, managedIndexFile, previousManaged, desired);
             SyncManagedTree(scriptsDest, managedScriptsFile, previousScripts, desiredScripts);
             SyncManagedTree(pluginsDest, managedPluginsFile, previousPlugins, desiredPlugins);
@@ -1779,6 +1793,193 @@ namespace HaruLauncher
                     try { Directory.Delete(staleRootGtmDir, true); } catch { }
                 }
             }
+
+            if (trainerActiveForBuild)
+            {
+                Trainer.PurgeCompetingTrainersFromBin(binDir);
+                SanitizeCoexistingModsForTrainer(binDir, pluginsDest, scriptsDest);
+            }
+        }
+
+        public static bool IsCompetingTrainerRel(string pathOrRel)
+        {
+            if (string.IsNullOrEmpty(pathOrRel)) return false;
+            string r = pathOrRel.Replace('\\', '/').TrimStart('/').ToLowerInvariant();
+            string leaf = Path.GetFileName(r);
+            if (leaf == "kerosene.asi" || leaf == "vise-menu.asi" || leaf == "menyoodx12.dll" ||
+                leaf == "gtm_host.dll" || leaf == "gtm_pc.asi" || leaf == "bogdymenu.asi" ||
+                leaf == "vicemenu.asi" || leaf == "kirito_trainer.luau" || leaf == "vise_trainer.luau")
+                return true;
+            if (r.StartsWith("kerosene/") || r.Contains("/kerosene/") ||
+                r.StartsWith("menyoostuff/") || r.Contains("/menyoostuff/") ||
+                r.StartsWith("gtm/") || r.Contains("/gtm/") ||
+                r.StartsWith("bogdymenu/") || r.Contains("/bogdymenu/") ||
+                r.StartsWith("kirito_trainer/") || r.Contains("/kirito_trainer/"))
+                return true;
+            return false;
+        }
+
+        private static void StripCompetingTrainers(Dictionary<string, string> map)
+        {
+            if (map == null || map.Count == 0) return;
+            List<string> remove = new List<string>();
+            foreach (string k in map.Keys)
+            {
+                if (IsCompetingTrainerRel(k)) remove.Add(k);
+            }
+            foreach (string k in remove) map.Remove(k);
+        }
+
+        private static void SanitizeCoexistingModsForTrainer(string binDir, string pluginsDest, string scriptsDest)
+        {
+            UTF8Encoding utf8NoBom = new UTF8Encoding(false);
+
+            // 1. FortVIemote (scripts/vi_emotes.luau):
+            //    - Disable 1,047-texture boot prewarm so VISE's 1,024-slot DX12 SRV heap is never starved.
+            //    - Disable standalone emote wheel & B / DPAD_LEFT / Y hotkeys so Six Apples Trainer owns UI & keys.
+            //    - Export vi_emotes.catalog / play / stop / sync over vise.exports so Six Apples Trainer plays all 1,047 emotes natively.
+            try
+            {
+                string viEmotes = Path.Combine(scriptsDest, "vi_emotes.luau");
+                if (File.Exists(viEmotes))
+                {
+                    string src = File.ReadAllText(viEmotes, Encoding.UTF8);
+                    string updated = src;
+                    updated = updated.Replace(
+                        "if not ui.wheel_open and prewarm_idx <= #prewarm_list then",
+                        "if false and not ui.wheel_open and prewarm_idx <= #prewarm_list then");
+                    updated = updated.Replace(
+                        "if not ui.wheel_open and settings.wheel_key ~= settings.sync_key and key_pressed(settings.sync_key) then",
+                        "if false and not ui.wheel_open and settings.wheel_key ~= settings.sync_key and key_pressed(settings.sync_key) then");
+                    updated = updated.Replace(
+                        "local down = key_down(settings.wheel_key) or pad_down(settings.pad_button)",
+                        "local down = false -- unified into Six Apples Trainer");
+                    if (updated.IndexOf("-- [SIX_APPLES_EMOTES_BRIDGE]", StringComparison.Ordinal) < 0 &&
+                        updated.IndexOf("all_emotes", StringComparison.Ordinal) >= 0 &&
+                        updated.IndexOf("enqueue(", StringComparison.Ordinal) >= 0)
+                    {
+                        string bridge = "\n-- [SIX_APPLES_EMOTES_BRIDGE]\n" +
+                            "if type(vise) == \"table\" and type(vise.exports) == \"table\" and type(vise.exports.provide) == \"function\" then\n" +
+                            "    pcall(vise.exports.provide, \"vi_emotes.catalog\", function()\n" +
+                            "        local out = {}\n" +
+                            "        for i, e in ipairs(all_emotes) do\n" +
+                            "            out[i] = { idx = i, id = tostring(e.id or i), name = tostring(e.name or e.id or i), cat = tostring(e.category or e.group or \"Fortnite & RDR2\"), walk = e.walk == true }\n" +
+                            "        end\n" +
+                            "        return out\n" +
+                            "    end)\n" +
+                            "    pcall(vise.exports.provide, \"vi_emotes.play\", function(idx)\n" +
+                            "        local e = all_emotes[tonumber(idx) or 0]\n" +
+                            "        if not e then return false end\n" +
+                            "        walk_asked = false\n" +
+                            "        enqueue({ kind = \"play\", emote = e })\n" +
+                            "        return true\n" +
+                            "    end)\n" +
+                            "    pcall(vise.exports.provide, \"vi_emotes.stop\", function()\n" +
+                            "        enqueue({ kind = \"stop\", everyone = true })\n" +
+                            "        return true\n" +
+                            "    end)\n" +
+                            "    pcall(vise.exports.provide, \"vi_emotes.sync\", function()\n" +
+                            "        enqueue({ kind = \"sync\" })\n" +
+                            "        return true\n" +
+                            "    end)\n" +
+                            "end\n";
+                        updated = updated + bridge;
+                    }
+                    if (updated != src)
+                    {
+                        File.WriteAllText(viEmotes, updated, utf8NoBom);
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("livesync.trainer-emotes", ex.Message); }
+
+            // 2. VI Katana (scripts/vi_katana.luau):
+            //    - Move KIT_KEY from F7 (GTA VI Map) to F8.
+            //    - Yield all katana hotkeys/attacks while Six Apples Trainer menu is open.
+            try
+            {
+                string viKatana = Path.Combine(scriptsDest, "vi_katana.luau");
+                if (File.Exists(viKatana))
+                {
+                    string src = File.ReadAllText(viKatana, Encoding.UTF8);
+                    string updated = src;
+                    updated = Regex.Replace(updated, @"local\s+KIT_KEY\s*=\s*""F7""", "local KIT_KEY = \"F8\"");
+                    updated = updated.Replace("F7 estilo", "F8 estilo");
+                    if (updated.IndexOf("six_apples.is_open", StringComparison.Ordinal) < 0)
+                    {
+                        string guardExpr = "(type(vise.exports) == \"table\" and vise.exports.has(\"six_apples.is_open\") and vise.exports.call(\"six_apples.is_open\") == true)";
+                        updated = updated.Replace(
+                            "local function raw_attack_down(): boolean\n    if is_game_paused() then",
+                            "local function raw_attack_down(): boolean\n    if is_game_paused() or " + guardExpr + " then");
+                        updated = updated.Replace(
+                            "local function raw_attack_down(): boolean\r\n    if is_game_paused() then",
+                            "local function raw_attack_down(): boolean\r\n    if is_game_paused() or " + guardExpr + " then");
+                        updated = updated.Replace(
+                            "local function power_is_down(): boolean\n    if vise.input then",
+                            "local function power_is_down(): boolean\n    if " + guardExpr + " then return false end\n    if vise.input then");
+                        updated = updated.Replace(
+                            "local function power_is_down(): boolean\r\n    if vise.input then",
+                            "local function power_is_down(): boolean\r\n    if " + guardExpr + " then return false end\r\n    if vise.input then");
+                        updated = updated.Replace(
+                            "local ok_f4, f4 = pcall(vise.input.just_pressed, SPAWN_KEY)",
+                            "local sa_open = " + guardExpr + "\n    local ok_f4, f4 = if sa_open then false, false else pcall(vise.input.just_pressed, SPAWN_KEY)");
+                        updated = updated.Replace(
+                            "local ok_kit, kit_pressed = pcall(vise.input.just_pressed, KIT_KEY)",
+                            "local ok_kit, kit_pressed = if sa_open then false, false else pcall(vise.input.just_pressed, KIT_KEY)");
+                    }
+                    if (updated != src)
+                    {
+                        File.WriteAllText(viKatana, updated, utf8NoBom);
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("livesync.trainer-katana", ex.Message); }
+
+            // 3. LeonidaSub (plugins/LeonidaSub.toml): require Alt modifier so PageUp / PageDown / Numpad 0 never collide with Six Apples navigation.
+            try
+            {
+                string lsub = Path.Combine(pluginsDest, "LeonidaSub.toml");
+                if (File.Exists(lsub))
+                {
+                    string src = File.ReadAllText(lsub, Encoding.UTF8);
+                    string updated = Regex.Replace(src, @"(?m)^require_alt\s*=\s*false\b", "require_alt = true");
+                    if (updated != src) File.WriteAllText(lsub, updated, utf8NoBom);
+                }
+            }
+            catch (Exception ex) { Log.Write("livesync.trainer-lsub", ex.Message); }
+
+            // 4. LeonidaVoices (plugins/LeonidaVoices.ini): remap Numpad 2 (98) & Numpad 3 (99) to Numpad + (107) & Numpad - (109).
+            try
+            {
+                string lvIni = Path.Combine(pluginsDest, "LeonidaVoices.ini");
+                if (File.Exists(lvIni))
+                {
+                    string src = File.ReadAllText(lvIni, Encoding.UTF8);
+                    string updated = Regex.Replace(src, @"(?m)^menu_key\s*=\s*99\b", "menu_key=109");
+                    updated = Regex.Replace(updated, @"(?m)^talk_key\s*=\s*98\b", "talk_key=107");
+                    string gameDir = Builds.GameFolder();
+                    if (!string.IsNullOrEmpty(gameDir) && Directory.Exists(gameDir))
+                    {
+                        updated = Regex.Replace(updated, @"(?m)^game_dir\s*=\s*D:\\GTAVI\\GTA6\.Xbox\.v1\.0\.2\.1-\s*$", "game_dir=" + gameDir);
+                    }
+                    if (updated != src) File.WriteAllText(lvIni, updated, utf8NoBom);
+                }
+            }
+            catch (Exception ex) { Log.Write("livesync.trainer-lv", ex.Message); }
+
+            // 5. ExtendedShops (plugins/ExtendedShops/ExtendedShops.ini): silence debug_areas=all tick hitches.
+            try
+            {
+                string esIni = Path.Combine(pluginsDest, "ExtendedShops", "ExtendedShops.ini");
+                if (File.Exists(esIni))
+                {
+                    string src = File.ReadAllText(esIni, Encoding.UTF8);
+                    string updated = Regex.Replace(src, @"(?m)^debug_areas\s*=\s*all\b", "debug_areas=");
+                    updated = Regex.Replace(updated, @"(?m)^level\s*=\s*info\b", "level=warn");
+                    if (updated != src) File.WriteAllText(esIni, updated, utf8NoBom);
+                }
+            }
+            catch (Exception ex) { Log.Write("livesync.trainer-extshops", ex.Message); }
         }
 
         private static void ApplyIniSectionNonDestructive(string targetIniPath, string sectionName, string sourceIniPath)

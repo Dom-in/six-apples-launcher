@@ -254,8 +254,7 @@ namespace HaruLauncher
                 {
                     bool rtx = vendor == "nvidia" && gpuName.IndexOf("RTX", StringComparison.OrdinalIgnoreCase) >= 0;
                     string exeName = Path.GetFileName(exe);
-                    bool isStockVodka = (string.Equals(exeName, "vodka.exe", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(exeName, "corote.exe", StringComparison.OrdinalIgnoreCase)) &&
+                    bool isStockVodka = string.Equals(exeName, "vodka.exe", StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(envPrefix, "LARP_", StringComparison.OrdinalIgnoreCase);
                     if (rtx && Directory.Exists(Path.Combine(exeDir, "dlss")))
                         env[envPrefix + "DLSS_PATH"] = Path.Combine(exeDir, "dlss");
@@ -297,7 +296,7 @@ namespace HaruLauncher
             }
             else if (usePrepareCli)
             {
-                bool passConsole = Builds.IsCoroteBuild(buildId, exe) || BinarySupportsPrepareConsole(exe);
+                bool passConsole = BinarySupportsPrepareConsole(exe);
                 command = new StringBuilder("\"" + exe + "\" prepare-shaders" + (passConsole ? " --console " + consoleArg : "") + " --prepare-mode " + normMode + " --jobs " + workers.ToString(System.Globalization.CultureInfo.InvariantCulture) + " \"" + prepareTarget + "\"");
             }
             else

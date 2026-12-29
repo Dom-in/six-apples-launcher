@@ -2191,7 +2191,7 @@ namespace HaruLauncher
                     if (!isKelvaroq)
                     {
                         Builds.PreparePortDependencies(buildId, root, exe);
-                        if (Builds.IsCoroteBuild(buildId, exe) || Builds.IsVodkaSchemaBuild(buildId, exe))
+                        if (Builds.IsVodkaSchemaBuild(buildId, exe))
                         {
                             string d3dCoreCheck = Path.Combine(Path.GetDirectoryName(exe), "D3D12", "D3D12Core.dll");
                             if (!Builds.IsD3D12CoreAtLeast(d3dCoreCheck, 620))
@@ -2270,7 +2270,7 @@ namespace HaruLauncher
             }
 
             string[] preferred = {
-                "clancy.exe", "corote.exe", "vodka.exe", "kelvaroq-engine.exe", "kelvaroq.exe", "kelvaroq-cli.exe", "victory-amd.exe", "kovak.exe", "tequila.exe", "whiskey-hybrid.exe", "whiskey-hybrid-compat.exe",
+                "frankenstein.exe", "suspect-native.exe", "clancy.exe", "vodka.exe", "kelvaroq-engine.exe", "kelvaroq.exe", "kelvaroq-cli.exe", "victory-amd.exe", "kovak.exe", "tequila.exe", "whiskey-hybrid.exe", "whiskey-hybrid-compat.exe",
                 "larp.exe", "larp-amd.exe", "larp-xmem.exe",
                 "minixs.exe", "victory.exe", "revictory.exe", "victory-xmem.exe", "victory-bogdy.exe",
                 "jaxe.exe", "miranda.exe", "vesper.exe", "justcity.exe", "darner.exe",

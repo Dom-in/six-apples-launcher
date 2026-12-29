@@ -1,11 +1,10 @@
-## Six Apples Launcher v1.0.61 — Official Ecosystem Launch
+## Six Apples Launcher — Ecosystem & Performance Release
 
 **English**
 
-The unified official launch of the **Six Apples Ecosystem** — combining **Six Apples Launcher**, our exclusive flagship port **[Corote v1.0.0](https://github.com/haruzitz/Corote)**, and **[Six Apples Trainer v2.0.1](https://github.com/haruzitz/six-apples-trainer)**:
-
-- **COROTE v1.0.0 Exclusive Flagship Spotlight & Bundled Offline Installer:** Prominent Home & Builds spotlight, `POST /api/builds/install-corote`, auto-provisioning on empty installs when `corote-win64.zip` is bundled, and top billing under **Six Apples Exclusive**.
-- **Six Apples Trainer v2.0.1 (`F6`) Integration:** Full update tracking, stale-shard cleanup, VISE `0.9.5` runtime enforcement, and updated Home showcase card.
+- **Frankenstein Official Port (`luiksksk/frankenstein`):** New featured spotlight banner on **Home** & **Builds**, 1-click install/update selecting `frankenstein.exe` (skipping source/build-parts ZIPs), full `SUSPECT_NATIVE_*` launch protocol (`--console`, `--lang`, `SUSPECT_NATIVE_RESOLUTION`), and linked saves/controls.
+- **Discontinued Corote Removed:** Removed all Corote catalog/UI/CLI references and bundled payload cleanly.
+- **Six Apples Trainer v2.0.2 (`F6`) Integration:** Full update tracking, stale-shard cleanup, Frame-Generation-safe DX12 overlay sanitization, **VISE 0.9.9** runtime enforcement, and updated Home showcase card.
 - **Ultra-Fast Startup & Low-Power Gameplay Mode:**
   - Persistent `hardware-cache.json` with instant live RAM refresh and background WMI refresh.
   - Stale-while-revalidate `Catalog.Builds` with parallel fetching of PortWatch Community, PortWatch Tracker, and actiVIty (10s timeouts).
@@ -15,10 +14,9 @@ The unified official launch of the **Six Apples Ecosystem** — combining **Six 
 
 **Português**
 
-Lançamento oficial unificado do **Ecossistema Six Apples** — reunindo o **Six Apples Launcher**, o port exclusivo **[Corote v1.0.0](https://github.com/haruzitz/Corote)** e o mod menu **[Six Apples Trainer v2.0.1](https://github.com/haruzitz/six-apples-trainer)**:
-
-- **Destaque Oficial Exclusivo do COROTE v1.0.0 (Incluído no Launcher):** banner em destaque no Início e em Builds, instalação offline em 1 clique via `POST /api/builds/install-corote`, provisionamento automático em instalações novas e topo do catálogo em **Exclusivo Six Apples**.
-- **Six Apples Trainer v2.0.1 (`F6`):** sincronização e atualização direta, limpeza automática de shards antigos, runtime **VISE 0.9.5** garantido e card atualizado no Início.
+- **Novo Port Oficial — Frankenstein (`luiksksk/frankenstein`):** tela de destaque no **Início** e em **Builds**, instalação/atualização em 1 clique direto no `frankenstein.exe` (ignorando ZIPs de código-fonte/compilação), suporte nativo ao protocolo `SUSPECT_NATIVE_*` (`--console`, `--lang`, `SUSPECT_NATIVE_RESOLUTION`) e saves/controles vinculados.
+- **Corote Descontinuado Removido:** todas as referências e arquivos do Corote removidos do launcher.
+- **Six Apples Trainer v2.0.2 (`F6`):** sincronização e atualização direta, limpeza automática de shards antigos, overlay DX12 estável com Frame Generation, runtime **VISE 0.9.9** garantido e card atualizado no Início.
 - **Abertura Instantânea & Baixo Consumo Durante o Jogo:**
   - Cache persistente `hardware-cache.json` (RAM ao vivo + atualização WMI em segundo plano).
   - `Catalog.Builds` stale-while-revalidate com busca paralela em PortWatch e actiVIty (timeout 10s).

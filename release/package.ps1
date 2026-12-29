@@ -28,7 +28,7 @@ if(Test-Path saves/presets){New-Item -ItemType Directory -Force "$stage/saves" |
 New-Item -ItemType Directory -Force cache,"$stage/cache" | Out-Null
 $baselineAssets = @(
   @{ Name='gta6-discord-rpc-windows-x64.zip'; Url='https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/download/v1.0.3/gta6-discord-rpc-windows-x64.zip'; Hash='424FAE862FD7728A711862CBC1F115865AECCDED70ADE9C4EEDAB1DBDD9872A1' },
-  @{ Name='VISE-Runner-Bundle-0.9.8-windows-x64.zip'; Url='https://github.com/letilav0/VISE/releases/download/v0.9.8/VISE-Runner-Bundle-0.9.8-windows-x64.zip'; Hash='5D1E76C053630D163497635390DA769F77DCA5F99097079C472ED06BF4919F35' },
+  @{ Name='VISE-Runner-Bundle-0.9.9-windows-x64.zip'; Url='https://github.com/letilav0/VISE/releases/download/v0.9.9/VISE-Runner-Bundle-0.9.9-windows-x64.zip'; Hash='7889C68A31F7B776918AAEAFE818EC5568B9F1DC57898EC33D30CCD3DFAA92F1' },
   @{ Name='ViceCrash-v1.2.0-win64.zip'; Url='https://github.com/PEVsufferer/ViceCrash/releases/download/v1.2.0/ViceCrash-v1.2.0-win64.zip'; Hash='65CDF5E0C396DB177FBA241D058F922E73400C643BB80134884D17F1C7243826' }
 )
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -39,12 +39,6 @@ foreach ($a in $baselineAssets) {
     if ((Get-FileHash -LiteralPath $cacheFile -Algorithm SHA256).Hash -ne $a.Hash) { throw "Unexpected baseline asset SHA-256: $($a.Name)" }
   }
   Copy-Item -LiteralPath $cacheFile -Destination "$stage/cache/$($a.Name)" -Force
-}
-if(Test-Path -LiteralPath 'cache/corote-win64.zip'){
-  Copy-Item -LiteralPath 'cache/corote-win64.zip' -Destination "$stage/cache/corote-win64.zip" -Force
-  if(Test-Path -LiteralPath 'cache/corote.version'){
-    Copy-Item -LiteralPath 'cache/corote.version' -Destination "$stage/cache/corote.version" -Force
-  }
 }
 foreach($file in 'app.js','language.js','appearance.js','keys.js','essentials.js','setup.js','start.js','ports.js','pt.js','trainer.js'){
  node .pack/node_modules/terser/bin/terser "web/$file" -c -m -o "$stage/web/$file"

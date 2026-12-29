@@ -113,11 +113,10 @@ function vendorLabel(v) {
 }
 
 function portPhotoIndex(id) {
-  const ids = ['corote','kelvaroq-private','vodka-0-6-3','larpcity','gimzzy-4-5-update','jaxe','larp-dilih','cnf','oceandrive','victory-xmem','darner','revictory','mandy','vesper','miranda','victory-bogdy','pw-vodka','pw-minixs','pw-cnf','pw-larp-amd','pw-larp-xmem','pw-victory-bogdy','pw-gimmzy','pw-victory-xmem','pw-justcity','clancy'];
+  const ids = ['kelvaroq-private','vodka-0-6-3','larpcity','gimzzy-4-5-update','jaxe','larp-dilih','cnf','oceandrive','victory-xmem','darner','revictory','mandy','vesper','miranda','victory-bogdy','pw-vodka','pw-minixs','pw-cnf','pw-larp-amd','pw-larp-xmem','pw-victory-bogdy','pw-gimmzy','pw-victory-xmem','pw-justcity','clancy'];
   if (!id) return -1;
-  if (id === 'corote') return 0;
   const idx = ids.indexOf(id);
-  if (idx >= 0) return idx === 0 ? 0 : idx - 1;
+  if (idx >= 0) return idx;
   if (id === 'kelvaroq') return 0;
   if (id === 'vodka-custom') return 1;
   return Array.from(String(id)).reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 25, 0);
@@ -312,6 +311,7 @@ window.addEventListener('language-ready', () => {
   syncLanguagePill();
   renderTopLivePill();
   renderHeroShowcase();
+  renderFrankensteinSpotlight();
   if (Array.isArray(state.mods)) {
     state.mods.forEach(m => {
       if (m && m.source === 'sixmods' && m.siteUrl) m.siteUrl = localizeSixModsUrl(m.siteUrl);
@@ -544,105 +544,82 @@ async function loadHome() {
     if (!document.querySelector('#homeBuilds details[open]')) renderHomeBuilds(state.installedBuilds);
     renderHeroNote();
     renderHeroShowcase();
-    renderCoroteSpotlight();
+    renderFrankensteinSpotlight();
     if (window.refreshHomeQuickCards) window.refreshHomeQuickCards();
     renderUpdates();
     loadUpdates();
   } catch (e) {}
 }
 
-function findInstalledCorote() {
-  return (state.installedBuilds || []).find(b => b.isCorote || b.id === 'corote' || /(?:^|[\\/])corote\.exe$/i.test(String(b.exe || ''))) || null;
+function findInstalledFrankenstein() {
+  return (state.installedBuilds || []).find(b => b && (b.id === 'frankenstein' || b.isFrankenstein));
 }
 
-function renderCoroteSpotlight() {
-  const containers = [document.getElementById('coroteSpotlight'), document.getElementById('coroteBuildsBanner')].filter(Boolean);
+function renderFrankensteinSpotlight() {
+  const containers = [document.getElementById('frankensteinSpotlight'), document.getElementById('frankensteinBuildsBanner')].filter(Boolean);
   if (!containers.length) return;
-  const catalogEntry = (state.builds || []).find(b => b.id === 'corote') || {};
-  const installed = findInstalledCorote();
+  const catalogEntry = (state.builds || []).find(b => b.id === 'frankenstein') || {
+    id: 'frankenstein',
+    name: 'Frankenstein',
+    repo: 'luiksksk/frankenstein',
+    repoUrl: 'https://github.com/luiksksk/frankenstein',
+    releasesUrl: 'https://github.com/luiksksk/frankenstein/releases',
+    version: 'v0.2.2'
+  };
+  const installed = findInstalledFrankenstein();
   const isExeReady = !!(installed && installed.exeExists);
   const isActive = !!(isExeReady && state.selectedBuild === installed.id);
-  const bundled = !!catalogEntry.bundled;
-  const ver = (installed && installed.version) || catalogEntry.version || 'v1.0.0';
+  const ver = (installed && installed.version) || catalogEntry.version || 'v0.2.2';
 
   const html = `
-    <div class="corote-spotlight-row">
-      <div class="corote-spotlight-copy">
-        <div class="corote-spotlight-badges">
-          <span class="corote-badge-exclusive">★ ${esc(tr('SIX APPLES EXCLUSIVE', 'EXCLUSIVO SIX APPLES'))}</span>
-          ${bundled
-            ? `<span class="corote-badge-included">✓ ${esc(tr('Included in launcher', 'Incluído no launcher'))}</span>`
-            : `<span class="corote-badge-included">${esc(tr('Official flagship port', 'Port oficial de destaque'))}</span>`}
+    <div class="official-spotlight-row">
+      <div class="official-spotlight-copy">
+        <div class="official-spotlight-badges">
+          <span class="official-badge-flagship">★ ${esc(tr('SIX APPLES OFFICIAL PORT', 'PORT OFICIAL SIX APPLES'))}</span>
+          <span class="official-badge-ready">AMD + NVIDIA + INTEL</span>
           <span class="badge ok">${esc(ver)}</span>
           ${isActive ? `<span class="badge pink">${esc(tr('ACTIVE NOW', 'ATIVO AGORA'))}</span>` : ''}
         </div>
-        <h3 class="corote-spotlight-title">COROTE ${esc(ver)} · ${esc(tr('Flagship GTA VI PC Port', 'Port Oficial Six Apples'))}</h3>
-        <p class="corote-spotlight-desc">${esc(tr(
-          'Built on VODKA v0.9.2 with unified AMD + NVIDIA DLSS 5 Neural Rendering, smart 8 GB VRAM management, 6-core anti-stutter & HOME HUD shortcut (F6/F9 free for Six Apples Trainer v2.0.1).',
-          'Baseado no VODKA v0.9.2 com DLSS 5 Neural Rendering unificado (AMD + NVIDIA), gestão inteligente para 8 GB de VRAM, anti-stutter para 6 núcleos e HUD em HOME (deixando F6/F9 livres para o Six Apples Trainer v2.0.1).'
+        <h3 class="official-spotlight-title">FRANKENSTEIN ${esc(ver)} · ${esc(tr('New Official Six Apples Port', 'Novo Port Oficial Six Apples'))}</h3>
+        <p class="official-spotlight-desc">${esc(tr(
+          'Based on Suspect Native 3.0.1 (GPL-3.0) with AMD black-surface fixes, lower VRAM usage, new Medium-high preset, automatic DLSS/FSR/XeSS downloads & in-game F1 menu — fully synced with your Six Apples saves and controls.',
+          'Baseado no Suspect Native 3.0.1 (GPL-3.0) com correção de superfícies pretas na AMD, menor uso de VRAM, preset Média-alta, download automático de DLSS/FSR/XeSS e menu in-game em F1 — totalmente sincronizado com seus saves e controles no Six Apples.'
         ))}</p>
-        <div class="corote-feature-pills">
-          <span>DLSS 5 AMD + NVIDIA</span>
-          <span>${esc(tr('Smart 8 GB VRAM', 'Otimizado 8 GB VRAM'))}</span>
-          <span>6-Core Anti-Stutter</span>
-          <span>HUD: HOME · Menu: F10</span>
-          <span>Trainer v2.0.1 (F6)</span>
+        <div class="official-feature-pills">
+          <span>Suspect Native 3.0.1</span>
+          <span>${esc(tr('AMD Black Fix', 'Correção AMD'))}</span>
+          <span>Auto DLSS / FSR / XeSS</span>
+          <span>${esc(tr('In-Game Menu: F1', 'Menu In-Game: F1'))}</span>
+          <span>${esc(tr('Saves & Controls Synced', 'Saves & Controles Vinculados'))}</span>
         </div>
       </div>
-      <div class="corote-spotlight-actions">
+      <div class="official-spotlight-actions">
         ${!isExeReady
-          ? `<button type="button" class="primary-btn js-corote-install">⚡ ${esc(bundled ? tr('Install Corote (Included)', 'Instalar Corote (Incluído)') : tr('Install Corote v1.0', 'Instalar Corote v1.0'))}</button>`
+          ? `<button type="button" class="primary-btn js-frank-install">⚡ ${esc(tr('Install Frankenstein', 'Instalar Frankenstein'))}</button>`
           : isActive
-            ? `<button type="button" class="primary-btn js-corote-open-trainer">Six Apples Trainer (F6)</button>`
-            : `<button type="button" class="primary-btn js-corote-activate">${esc(tr('Activate & Play Corote', 'Ativar e Jogar Corote'))}</button>`}
-        <button type="button" class="outline-btn small js-corote-open-gfx">${esc(tr('Graphics & F10', 'Gráficos & F10'))}</button>
-        <a class="ghost-btn small" href="https://github.com/haruzitz/Corote" target="_blank" style="text-decoration:none">GitHub</a>
+            ? `<button type="button" class="primary-btn js-frank-play">▶ ${esc(tr('Play Frankenstein', 'Jogar Frankenstein'))}</button>`
+            : `<button type="button" class="primary-btn js-frank-play">▶ ${esc(tr('Activate & Play', 'Ativar e Jogar'))}</button>`}
+        <button type="button" class="outline-btn small js-frank-open-gfx">${esc(tr('Graphics', 'Gráficos'))}</button>
+        <a class="ghost-btn small" href="https://github.com/luiksksk/frankenstein" target="_blank" style="text-decoration:none">GitHub</a>
       </div>
     </div>`;
 
   for (const box of containers) {
     box.hidden = false;
     box.innerHTML = html;
-    box.querySelector('.js-corote-install')?.addEventListener('click', async ev => {
-      const btn = ev.currentTarget;
-      btn.disabled = true;
-      btn.textContent = tr('Installing Corote…', 'Instalando Corote…');
-      try {
-        const res = await api('/api/builds/install-corote', { method: 'POST', body: {} });
-        if (!res.ok) {
-          toast(res.error || tr('Failed to install Corote.', 'Falha ao instalar o Corote.'), 'warn');
-        } else if (res.job && res.job.id) {
-          state.pendingBuild = { id: 'corote', name: 'Corote', version: res.version || '', repoUrl: res.repoUrl || 'https://github.com/haruzitz/Corote', archiveSha256: res.sha256 || '' };
-          state.pendingJobId = res.job.id;
-          state.pendingArchive = res.archive || '';
-          toast(tr('Downloading Corote release…', 'Baixando release do Corote…'), 'ok');
-          startPolling();
-        } else {
-          toast(res.message || tr('Corote installed!', 'Corote instalado!'), 'ok');
-          state.selectedBuild = 'corote';
-          await loadHome();
-          await loadBuilds();
-        }
-      } catch (e) {
-        toast(tr('Failed to install Corote.', 'Falha ao instalar o Corote.'), 'err');
-      } finally {
-        btn.disabled = false;
-        renderCoroteSpotlight();
-      }
+    box.querySelector('.js-frank-install')?.addEventListener('click', () => {
+      installFeaturedBuild(catalogEntry, false);
     });
-    box.querySelector('.js-corote-activate')?.addEventListener('click', () => {
+    box.querySelector('.js-frank-play')?.addEventListener('click', () => {
       if (installed) {
         state.selectedBuild = installed.id;
         renderHeroShowcase();
         renderHeroNote();
-        renderCoroteSpotlight();
+        renderFrankensteinSpotlight();
         launchBuild(installed.id, false);
       }
     });
-    box.querySelector('.js-corote-open-trainer')?.addEventListener('click', () => {
-      document.querySelector('.tab[data-view="trainer"]')?.click();
-    });
-    box.querySelector('.js-corote-open-gfx')?.addEventListener('click', () => {
+    box.querySelector('.js-frank-open-gfx')?.addEventListener('click', () => {
       document.querySelector('.tab[data-view="graphics"]')?.click();
     });
   }
@@ -1141,7 +1118,7 @@ async function loadBuilds(force) {
     state.recommendation = data.recommendation || {};
     state.buildsLoadedAt = Date.now();
     renderBuilds();
-    renderCoroteSpotlight();
+    renderFrankensteinSpotlight();
     if (!document.querySelector("#homeBuilds details[open]")) renderHomeBuilds(state.installedBuilds);
     renderHeroShowcase();
     loadBenchmark();
@@ -1229,17 +1206,17 @@ function renderBuilds() {
     const cons = (build.cons || []).slice(0, 1).map(c => `<li>${esc(c)}</li>`).join('');
 
     return `
-    <div class="card ${build.exclusive ? 'exclusive-flagship' : ''} ${build.id === bestId ? 'best' : ''}" data-id="${esc(build.id)}" data-launch-id="${esc(launchId)}">
+    <div class="card ${(build.exclusive || build.id === 'frankenstein') ? 'exclusive-flagship' : ''} ${build.id === bestId ? 'best' : ''}" data-id="${esc(build.id)}" data-launch-id="${esc(launchId)}">
       ${portCover(build)}
       <div class="card-head">
         <div>
           <div class="card-title">${esc(build.name)}</div>
           <div class="card-author">${esc(build.author || '')} · ${esc(sourceLabel)}</div>
         </div>
-        ${build.exclusive ? '<span class="corote-badge-exclusive">★ EXCLUSIVO</span>' : (build.verified ? '<span class="badge ok">verificado</span>' : '<span class="badge dim">estimado</span>')}
+        ${(build.exclusive || build.id === 'frankenstein') ? '<span class="official-badge-flagship">★ OFICIAL</span>' : (build.verified ? '<span class="badge ok">verificado</span>' : '<span class="badge dim">estimado</span>')}
       </div>
       <div class="chip-row">${vendors}${metrics}</div>
-      ${build.exclusive ? `<div class="chip-row"><span class="corote-badge-included">${esc(build.bundled ? tr('Included in launcher · Offline install', 'Incluído no launcher · Instalação offline') : tr('Official flagship port · Trainer v2.0.1 ready', 'Port oficial · Pronto para Trainer v2.0.1'))}</span></div>` : ''}
+      ${(build.exclusive || build.id === 'frankenstein') ? `<div class="chip-row"><span class="official-badge-ready">${esc(tr('Official Six Apples Port · Auto DLSS/FSR/XeSS', 'Port Oficial Six Apples · Auto DLSS/FSR/XeSS'))}</span></div>` : ''}
       ${isKelvaroq && isInstalled ? '<div class="chip-row"><span class="badge ok">Integrado · Saves, Mods e Conquistas</span></div>' : ''}
       ${isKelvaroq && !isInstalled && build.comingSoon ? '<div class="chip-row"><span class="badge warn">Playtest fechado · Em breve</span></div>' : ''}
       ${downloadPick === build ? '<div class="chip-row"><span class="badge ok">Candidata a baixar · dados publicados</span></div>' : ''}
@@ -1335,7 +1312,7 @@ function renderBuilds() {
 
 function canInstallAndPlay(build) {
   if (!build) return false;
-  if (build.id === 'corote' || build.id === 'clancy') return true;
+  if (build.id === 'frankenstein' || build.id === 'clancy') return true;
   const repo = String(build.repo || '').trim();
   const url = String(build.repoUrl || '').trim().replace(/\/$/, '');
   const rel = String(build.releasesUrl || '').trim().replace(/\/$/, '');
@@ -1352,18 +1329,6 @@ async function downloadBuildRelease(build) {
 
 async function installFeaturedBuild(build, autoPlay = false) {
   if (state.pendingBuild) { toast('Aguarde a instalação em andamento.', 'warn'); return; }
-  if (build && build.id === 'corote' && build.bundled) {
-    try {
-      const res = await api('/api/builds/install-corote', { method: 'POST', body: {} });
-      if (!res.ok) { toast(res.error || 'Falha ao instalar o Corote.', 'warn'); return; }
-      toast(res.message || 'Corote instalado!', 'ok');
-      state.selectedBuild = 'corote';
-      await loadHome();
-      await loadBuilds();
-      if (autoPlay) launchBuild('corote', false);
-    } catch { toast('Falha ao instalar o Corote.', 'err'); }
-    return;
-  }
   state.pendingBuild = { id: build.id };
   try {
     const res = await api('/api/builds/release', { method: 'POST', body: { id: build.id, install: true } });
